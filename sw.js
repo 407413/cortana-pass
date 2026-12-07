@@ -5,8 +5,8 @@
  * - Stratégie : cache d'abord, rafraîchi en arrière-plan (stale-while-revalidate).
  * - Pour forcer une mise à jour de tous les fichiers : changer CACHE ci-dessous. */
 'use strict';
-const CACHE = 'cortana-pass-v2';
-const ASSETS = ['./', './cortana-pass.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
+const CACHE = 'cortana-pass-v3';
+const ASSETS = ['./', './cortana-pass.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
