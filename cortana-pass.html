@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!-- CSP : voir README (section « Choix de sécurité »). Les empreintes sha256 du script et du style inline sont recalculées par tools/seal.py : ne pas les éditer à la main. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kao0fn+MHpU3kOBI0nM9jOMgdks5GjD/DYnvNwowkDo='; style-src 'sha256-2Ie398UtodVurSHK8claDsGuijjh37QdOiZasoAEMZA='; img-src 'self' data:; connect-src 'none'; manifest-src 'self'; worker-src 'self'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types cortana-pass-sw">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Cortana Pass · coffre-fort</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23000'/%3E%3Ccircle cx='16' cy='16' r='9' fill='%23e6ff00'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--c:#e6ff00;--c2:#faff00;--bg:#000;--card:#0a0a0a;--t:#f4f4e8;--m:#a8a87a;--bad:#ff6b6b;--line:rgba(230,255,0,.22)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--t);
+  background:radial-gradient(ellipse at top,#1a1a00 0%,#0a0a0a 45%,#000 75%) fixed;min-height:100vh;min-height:100dvh;
+  padding:max(20px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) calc(110px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;
+  background-image:linear-gradient(rgba(230,255,0,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(230,255,0,.06) 1px,transparent 1px);background-size:32px 32px}
+.wrap{max-width:640px;margin:0 auto;position:relative}
+header.top{text-align:center;margin-bottom:20px}
+.orb{width:84px;height:84px;margin:0 auto 12px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffffc2,var(--c) 40%,#3a3a00 75%);
+  box-shadow:0 0 30px var(--c),0 0 70px rgba(230,255,0,.4);animation:pulse 3s ease-in-out infinite;transition:width .2s,height .2s}
+@keyframes pulse{50%{box-shadow:0 0 45px var(--c),0 0 110px rgba(250,255,0,.5);transform:scale(1.04)}}
+body[data-view=vault] .orb{width:34px;height:34px;margin-bottom:6px;box-shadow:0 0 14px var(--c),0 0 30px rgba(230,255,0,.35)}
+h1{margin:0;font-size:24px;letter-spacing:.08em;background:linear-gradient(90deg,var(--c),#ffffa0,var(--c2));-webkit-background-clip:text;background-clip:text;color:transparent}
+header.top p{color:var(--m);margin:6px 0 0;font-size:14px}
+h2{font-size:18px;margin:0 0 6px}
+.card,.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin:14px 0}
+.panel p,.card p{margin:6px 0;color:var(--m);font-size:14px;line-height:1.45}
+label.f{display:block;margin:12px 0 4px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--c)}
+input[type=text],input[type=password],input[type=search],textarea{width:100%;background:#000;border:1px solid #3a3a00;border-radius:10px;color:var(--t);padding:12px;font:inherit;font-size:16px;min-height:46px}
+textarea{resize:vertical;min-height:80px}
+input:focus,textarea:focus{outline:none;border-color:var(--c);box-shadow:0 0 8px rgba(230,255,0,.3)}
+button{font:inherit;cursor:pointer}
+button:focus-visible,summary:focus-visible,input[type=checkbox]:focus-visible,input[type=range]:focus-visible{outline:2px solid var(--c2);outline-offset:2px}
+.btn{display:block;width:100%;padding:13px 14px;min-height:46px;border:0;border-radius:12px;font-size:16px;font-weight:700;color:#000;background:linear-gradient(90deg,var(--c),var(--c2));box-shadow:0 0 22px rgba(230,255,0,.35)}
+.btn:disabled{opacity:.45;box-shadow:none;cursor:not-allowed}
+.btn.alt{background:#000;color:var(--c);border:1px solid var(--c);box-shadow:none}
+.btn.danger{background:#000;color:var(--bad);border:1px solid var(--bad);box-shadow:none}
+.btn.sm{display:inline-block;width:auto;min-height:40px;padding:8px 12px;font-size:14px;font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.row>*{flex:1 1 130px}
+.row.tight>*{flex:0 0 auto}
+.warn{border:2px solid var(--c);background:rgba(230,255,0,.08);border-radius:12px;padding:12px 14px;margin:14px 0;font-size:14px;line-height:1.45;color:var(--t)}
+.warn strong{color:var(--c2)}
+.err{color:var(--bad);font-size:14px;margin:8px 0 0;min-height:1.2em}
+.chk{display:flex;gap:10px;align-items:flex-start;margin:12px 0;font-size:14px;line-height:1.4}
+.chk input{margin-top:3px;width:20px;height:20px;accent-color:var(--c);flex:0 0 auto}
+.meter{height:8px;background:#1a1a00;border:1px solid rgba(230,255,0,.15);border-radius:9px;overflow:hidden;margin-top:8px}
+.meter>div{height:100%;width:0;background:var(--bad);transition:width .2s}
+.meter[data-l="1"]>div{background:#ff9f1a}.meter[data-l="2"]>div{background:#faff00}.meter[data-l="3"]>div{background:#b6ff3b}.meter[data-l="4"]>div{background:#3dff9a}
+.mlab{font-size:12px;color:var(--m);margin-top:4px}
+.pwrow{display:flex;gap:8px}.pwrow input{flex:1}
+.pwrow button{flex:0 0 auto}
+.toolbar{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.toolbar input{flex:1}
+.count{font-size:12px;color:var(--m);margin:2px 0 8px}
+.banner{border:1px dashed rgba(230,255,0,.5);border-radius:10px;padding:10px 12px;margin:8px 0;font-size:13px;line-height:1.4;color:var(--t)}
+.entry h3{margin:0;font-size:17px;word-break:break-word}
+.entry .line{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+.entry .k{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--m);flex:0 0 100%}
+.entry .v{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px;word-break:break-all;flex:1 1 140px}
+.entry .note{white-space:pre-wrap;word-break:break-word;font-size:14px;color:var(--m);margin-top:8px}
+.fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));width:min(560px,calc(100% - 28px));z-index:5}
+dialog{background:var(--card);color:var(--t);border:1px solid var(--c);border-radius:18px;padding:0;width:min(520px,calc(100vw - 20px));max-height:calc(100dvh - 20px);box-shadow:0 0 40px rgba(230,255,0,.25)}
+dialog::backdrop{background:rgba(0,0,0,.85)}
+dialog .in{padding:18px 18px 16px;overflow:auto;max-height:calc(100dvh - 24px)}
+dialog h2{color:var(--c)}
+.gen-out{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:17px;word-break:break-all;background:#000;border:1px solid #3a3a00;border-radius:10px;padding:12px;min-height:50px}
+.menu button{margin-top:8px}
+.rng{width:100%;accent-color:var(--c);min-height:32px}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}
+details{margin:10px 0}summary{cursor:pointer;color:var(--c);padding:6px 0}
+.tiny{font-size:12px;color:var(--m);line-height:1.5}
+.tiny li{margin:4px 0}
+.big{font-size:14px}
+#l-go{margin-top:12px}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom));max-width:min(92vw,520px);background:#000;border:1px solid var(--c);color:var(--c2);
+  padding:10px 16px;border-radius:12px;font-size:14px;z-index:50;box-shadow:0 0 18px rgba(230,255,0,.35);pointer-events:none}
+noscript{display:block;margin:16px 0;padding:14px;border:1px solid var(--c);background:var(--card);color:var(--c);border-radius:12px}
+footer{text-align:center;color:var(--m);font-size:12px;margin-top:26px}
+@media (prefers-reduced-motion:reduce){.orb{animation:none}.meter>div{transition:none}}
+@media (max-width:380px){.opts{grid-template-columns:1fr}}
+</style>
+</head>
+<body data-view="boot">
+<main class="wrap">
+<header class="top">
+  <div class="orb" aria-hidden="true"></div>
+  <h1>CORTANA PASS</h1>
+  <p id="subtitle">Coffre-fort hors ligne</p>
+</header>
+<noscript>Le JavaScript est désactivé ou bloqué : Cortana Pass ne peut pas fonctionner. Ouvre ce fichier dans Chrome.</noscript>
+
+<section id="v-boot"><div class="panel"><p id="boot-msg">Ouverture du coffre…</p></div></section>
+
+<section id="v-setup" hidden>
+  <form id="f-setup" class="panel" method="post" autocomplete="off" novalidate>
+    <h2>Crée ton mot de passe maître</h2>
+    <div class="warn"><strong>⚠️ Lis ceci.</strong> Ce mot de passe n’est enregistré nulle part, ni sur ce téléphone ni ailleurs. <strong>Si tu l’oublies, ton coffre est irrécupérable</strong> : personne ne peut le réinitialiser ni le deviner pour toi. Choisis une phrase longue que tu retiens, et fais un export chiffré régulier.</div>
+    <label class="f" for="s-pw">Mot de passe maître (12 caractères minimum)</label>
+    <input id="s-pw" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <div class="meter" id="s-meter" data-l="0"><div></div></div><div class="mlab" id="s-mlab" aria-live="polite"></div>
+    <label class="f" for="s-pw2">Confirme le mot de passe</label>
+    <input id="s-pw2" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <label class="chk"><input type="checkbox" id="s-ack"><span>J’ai compris : si j’oublie ce mot de passe, mon coffre est définitivement perdu.</span></label>
+    <button class="btn" id="s-go" type="submit">Créer le coffre</button>
+    <div class="err" id="s-err" role="alert"></div>
+    <div class="row"><button type="button" class="btn alt sm" id="s-import">Importer un coffre chiffré existant</button></div>
+  </form>
+</section>
+
+<section id="v-lock" hidden>
+  <form id="f-unlock" class="panel" method="post" autocomplete="off" novalidate>
+    <h2>Coffre verrouillé</h2>
+    <label class="f" for="l-pw">Mot de passe maître</label>
+    <input id="l-pw" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <div class="err" id="l-err" role="alert"></div>
+    <button class="btn" id="l-go" type="submit">Déverrouiller</button>
+    <div class="row">
+      <button type="button" class="btn alt sm" id="l-export">Exporter (chiffré)</button>
+      <button type="button" class="btn alt sm" id="l-import">Importer</button>
+      <button type="button" class="btn alt sm" id="l-forgot">Mot de passe oublié ?</button>
+    </div>
+  </form>
+</section>
+
+<section id="v-vault" hidden>
+  <div class="toolbar">
+    <input id="q" type="search" placeholder="Rechercher…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Rechercher">
+    <button class="btn alt sm" id="b-lock" type="button" aria-label="Verrouiller maintenant">🔒 Verrouiller</button>
+    <button class="btn alt sm" id="b-menu" type="button" aria-label="Menu">☰ Menu</button>
+  </div>
+  <div class="count" id="count" aria-live="polite"></div>
+  <div class="banner" id="backup-banner" hidden></div>
+  <div id="list"></div>
+  <button class="btn fab" id="b-add" type="button">＋ Ajouter une entrée</button>
+</section>
+<footer>Tout reste dans ton navigateur · aucun réseau · v1</footer>
+</main>
+
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<input type="file" id="file-in" accept=".json,application/json" hidden>
+
+<dialog id="d-entry" aria-labelledby="e-title"><form id="f-entry" class="in" method="post" autocomplete="off" novalidate>
+  <h2 id="e-title">Entrée</h2>
+  <label class="f" for="e-site">Site ou service</label>
+  <input id="e-site" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <label class="f" for="e-user">Identifiant</label>
+  <input id="e-user" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+  <label class="f" for="e-pass">Mot de passe</label>
+  <div class="pwrow"><input id="e-pass" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <button type="button" class="btn alt sm" id="e-show" aria-pressed="false">Afficher</button>
+    <button type="button" class="btn alt sm" id="e-gen">Générer</button></div>
+  <div class="meter" id="e-meter" data-l="0"><div></div></div><div class="mlab" id="e-mlab" aria-live="polite"></div>
+  <label class="f" for="e-note">Note</label>
+  <textarea id="e-note" autocomplete="off" spellcheck="false"></textarea>
+  <div class="err" id="e-err" role="alert"></div>
+  <div class="row"><button type="button" class="btn alt" id="e-cancel">Annuler</button><button type="submit" class="btn" id="e-save">Enregistrer</button></div>
+</form></dialog>
+
+<dialog id="d-gen" aria-labelledby="g-title"><div class="in">
+  <h2 id="g-title">Générateur de mots de passe</h2>
+  <div class="gen-out" id="gen-out" aria-live="polite"></div>
+  <div class="meter" id="g-meter" data-l="0"><div></div></div><div class="mlab" id="g-mlab"></div>
+  <label class="f" for="g-len">Longueur : <span id="g-lenv">20</span></label>
+  <input class="rng" id="g-len" type="range" min="8" max="64" value="20">
+  <div class="opts">
+    <label class="chk"><input type="checkbox" id="g-lower" checked><span>minuscules</span></label>
+    <label class="chk"><input type="checkbox" id="g-upper" checked><span>MAJUSCULES</span></label>
+    <label class="chk"><input type="checkbox" id="g-digit" checked><span>chiffres</span></label>
+    <label class="chk"><input type="checkbox" id="g-sym" checked><span>symboles</span></label>
+  </div>
+  <label class="chk"><input type="checkbox" id="g-amb"><span>Éviter les caractères ambigus (0 O 1 l I)</span></label>
+  <div class="err" id="g-err" role="alert"></div>
+  <div class="row"><button type="button" class="btn alt" id="g-regen">Régénérer</button><button type="button" class="btn alt" id="g-copy">Copier</button><button type="button" class="btn" id="g-use" hidden>Utiliser</button></div>
+  <div class="row"><button type="button" class="btn alt" id="g-close">Fermer</button></div>
+</div></dialog>
+
+<dialog id="d-confirm" aria-labelledby="c-title"><div class="in">
+  <h2 id="c-title"></h2><p id="c-text" class="tiny big"></p>
+  <div class="row"><button type="button" class="btn alt" id="c-no">Annuler</button><button type="button" class="btn" id="c-yes">Confirmer</button></div>
+</div></dialog>
+
+<dialog id="d-menu" aria-labelledby="m-title"><div class="in menu">
+  <h2 id="m-title">Menu</h2>
+  <button type="button" class="btn alt" id="m-gen">Générateur de mots de passe</button>
+  <button type="button" class="btn alt" id="m-export">Exporter le coffre chiffré (.json)</button>
+  <button type="button" class="btn alt" id="m-import">Importer un coffre chiffré</button>
+  <button type="button" class="btn alt" id="m-chpw">Changer le mot de passe maître</button>
+  <button type="button" class="btn alt" id="m-about">À propos et limites</button>
+  <button type="button" class="btn" id="m-lock">Verrouiller</button>
+  <button type="button" class="btn alt" id="m-close">Fermer</button>
+</div></dialog>
+
+<dialog id="d-chpw" aria-labelledby="p-title"><form id="f-chpw" class="in" method="post" autocomplete="off" novalidate>
+  <h2 id="p-title">Changer le mot de passe maître</h2>
+  <div class="warn"><strong>⚠️</strong> Le coffre est rechiffré avec une nouvelle clé. Les anciens exports restent protégés par l’ancien mot de passe. <strong>Si tu oublies le nouveau, le coffre est irrécupérable.</strong></div>
+  <label class="f" for="p-old">Mot de passe actuel</label>
+  <input id="p-old" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <label class="f" for="p-new">Nouveau mot de passe (12 caractères minimum)</label>
+  <input id="p-new" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div class="meter" id="p-meter" data-l="0"><div></div></div><div class="mlab" id="p-mlab" aria-live="polite"></div>
+  <label class="f" for="p-new2">Confirme le nouveau mot de passe</label>
+  <input id="p-new2" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div class="err" id="p-err" role="alert"></div>
+  <div class="row"><button type="button" class="btn alt" id="p-cancel">Annuler</button><button type="submit" class="btn" id="p-go">Changer</button></div>
+</form></dialog>
+
+<dialog id="d-impw" aria-labelledby="i-title"><form id="f-impw" class="in" method="post" autocomplete="off" novalidate>
+  <h2 id="i-title">Vérifier le fichier importé</h2>
+  <p class="tiny big" id="i-info"></p>
+  <label class="f" for="i-pw">Mot de passe maître de ce fichier</label>
+  <input id="i-pw" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div class="err" id="i-err" role="alert"></div>
+  <div class="row"><button type="button" class="btn alt" id="i-cancel">Annuler</button><button type="submit" class="btn" id="i-go">Vérifier</button></div>
+</form></dialog>
+
+<dialog id="d-erase" aria-labelledby="x-title"><form id="f-erase" class="in" method="post" autocomplete="off" novalidate>
+  <h2 id="x-title">Mot de passe oublié</h2>
+  <div class="warn"><strong>Il n’existe aucun moyen de récupérer le coffre sans le mot de passe maître.</strong> Tes options : retrouver le mot de passe, importer un export chiffré dont tu connais le mot de passe, ou effacer ce coffre et repartir de zéro (toutes les entrées sont perdues, c’est irréversible).</div>
+  <label class="f" for="x-word">Pour effacer, tape EFFACER</label>
+  <input id="x-word" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false">
+  <div class="err" id="x-err" role="alert"></div>
+  <div class="row"><button type="button" class="btn alt" id="x-cancel">Garder le coffre</button><button type="submit" class="btn danger" id="x-go">Effacer définitivement</button></div>
+</form></dialog>
+
+<dialog id="d-about" aria-labelledby="a-title"><div class="in">
+  <h2 id="a-title">À propos et limites</h2>
+  <p class="tiny" id="a-status"></p>
+  <ul class="tiny">
+    <li>Chiffrement AES-GCM 256, clé dérivée du mot de passe maître par PBKDF2-SHA256 (≥ 600 000 itérations). Le mot de passe maître n’est jamais stocké.</li>
+    <li>Verrouillage automatique après 5 minutes d’inactivité, et 1 minute après avoir quitté l’appli.</li>
+    <li>Presse-papiers vidé après 30 s (au mieux : Android peut le refuser, et le clavier peut garder un historique).</li>
+    <li>Le navigateur peut effacer ce stockage (nettoyage, espace disque). <strong>Exporte régulièrement</strong> le coffre chiffré et garde-le ailleurs.</li>
+    <li>Si le téléphone ou le navigateur est compromis (malware, accessibilité malveillante, extension), le coffre ne peut pas te protéger.</li>
+    <li>Pas d’audit de sécurité externe. Aucune récupération possible si tu oublies le mot de passe maître.</li>
+  </ul>
+  <div class="row"><button type="button" class="btn" id="a-close">Fermer</button></div>
+</div></dialog>
+
+<script>
+(function () {
+'use strict';
+
+/* ───────── Constantes ───────── */
+var APP = 'cortana-pass', VERSION = 1, KDF = 'PBKDF2-SHA256', CIPHER = 'AES-GCM-256';
+var ITER_DEFAULT = 1000000, ITER_MIN = 600000, ITER_MAX = 10000000;
+var SALT_LEN = 16, IV_LEN = 12, MAX_FILE = 20 * 1024 * 1024;
+var IDLE_MS = 5 * 60 * 1000;       // inactivité → verrouillage
+var HIDDEN_MS = 60 * 1000;         // appli quittée → verrouillage
+var CLIP_MS = 30 * 1000;           // presse-papiers
+var REVEAL_MS = 30 * 1000;         // re-masquage d'un mot de passe affiché
+var MIN_MASTER_LEN = 12, MIN_MASTER_BITS = 40;
+var PAD_BLOCK = 1024;
+var DB_NAME = 'cortana-pass', DB_STORE = 'vault', DB_KEY = 'vault', LS_KEY = 'cortana-pass:vault';
+
+var enc = new TextEncoder(), dec = new TextDecoder();
+function $(s) { return document.querySelector(s); }
+function h(tag, props) {
+  var e = document.createElement(tag);
+  if (props) Object.keys(props).forEach(function (k) {
+    var v = props[k];
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), v);
+    else if (v === true) e.setAttribute(k, '');
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  });
+  for (var i = 2; i < arguments.length; i++) { var c = arguments[i]; if (c != null) e.append(c); }
+  return e;
+}
+
+/* ───────── Encodage ───────── */
+function b64e(bytes) {
+  var s = '', CH = 0x8000;
+  for (var i = 0; i < bytes.length; i += CH) s += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+  return btoa(s);
+}
+function b64d(str) {
+  if (typeof str !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(str) || str.length % 4 !== 0) throw new Error('base64 invalide');
+  var bin = atob(str), out = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function concat(a, b) { var o = new Uint8Array(a.length + b.length); o.set(a, 0); o.set(b, a.length); return o; }
+
+/* ───────── Cryptographie ───────── */
+// Le mot de passe est normalisé en NFKC (mêmes octets quel que soit le clavier) puis encodé en UTF-8.
+async function deriveKey(password, salt, iterations) {
+  var base = await crypto.subtle.importKey('raw', enc.encode(password.normalize('NFKC')), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: salt, iterations: iterations },
+    base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); // extractable = false
+}
+// Données authentifiées : version, algorithmes, itérations et sel sont liés au texte chiffré.
+function aadFor(hdr) {
+  return concat(enc.encode(APP + '|v' + hdr.version + '|' + CIPHER + '|' + KDF + '|' + hdr.iterations + '|'), b64d(hdr.salt));
+}
+function padded(payload) {
+  var base = JSON.stringify(Object.assign({}, payload, { pad: '' }));
+  var len = enc.encode(base).length;
+  var target = Math.ceil((len + 16) / PAD_BLOCK) * PAD_BLOCK;
+  return JSON.stringify(Object.assign({}, payload, { pad: '0'.repeat(target - len) }));
+}
+async function sealRecord(key, hdr, payload) {
+  var iv = crypto.getRandomValues(new Uint8Array(IV_LEN)); // IV neuf à chaque sauvegarde
+  var ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: aadFor(hdr), tagLength: 128 }, key, enc.encode(padded(payload)));
+  return { format: APP, version: VERSION, kdf: KDF, iterations: hdr.iterations, salt: hdr.salt, cipher: CIPHER, iv: b64e(iv), ciphertext: b64e(new Uint8Array(ct)) };
+}
+async function openRecord(rec, key) {
+  var pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64d(rec.iv), additionalData: aadFor(rec), tagLength: 128 }, key, b64d(rec.ciphertext));
+  return normalizePayload(JSON.parse(dec.decode(pt)));
+}
+function validateRecord(r) {
+  if (!r || typeof r !== 'object' || Array.isArray(r)) throw new Error('Fichier non reconnu.');
+  if (r.format !== APP) throw new Error('Ce fichier n’est pas un coffre Cortana Pass.');
+  if (r.version !== VERSION) throw new Error('Version de coffre non prise en charge (' + String(r.version).slice(0, 20) + ').');
+  if (r.kdf !== KDF || r.cipher !== CIPHER) throw new Error('Algorithmes non pris en charge.');
+  if (!Number.isInteger(r.iterations) || r.iterations < ITER_MIN) throw new Error('Nombre d’itérations trop faible (minimum ' + ITER_MIN + ') : fichier refusé.');
+  if (r.iterations > ITER_MAX) throw new Error('Nombre d’itérations déraisonnable : fichier refusé.');
+  var salt, iv, ct;
+  try { salt = b64d(r.salt); iv = b64d(r.iv); ct = b64d(r.ciphertext); } catch (e) { throw new Error('Fichier corrompu (encodage).'); }
+  if (salt.length !== SALT_LEN) throw new Error('Sel invalide.');
+  if (iv.length !== IV_LEN) throw new Error('IV invalide.');
+  if (ct.length < 16 + 2) throw new Error('Texte chiffré invalide.');
+  return { format: APP, version: VERSION, kdf: KDF, iterations: r.iterations, salt: r.salt, cipher: CIPHER, iv: r.iv, ciphertext: r.ciphertext };
+}
+function str(v, max) { return typeof v === 'string' ? v.slice(0, max) : ''; }
+function normalizePayload(p) {
+  if (!p || typeof p !== 'object' || !Array.isArray(p.entries)) throw new Error('Contenu invalide.');
+  var meta = p.meta && typeof p.meta === 'object' ? p.meta : {};
+  return {
+    v: 1,
+    meta: { created: Number(meta.created) || Date.now(), rev: Number(meta.rev) || 0, exportRev: Number(meta.exportRev) || 0 },
+    entries: p.entries.filter(function (e) { return e && typeof e === 'object'; }).map(function (e) {
+      return { id: str(e.id, 64) || newId(), site: str(e.site, 300), user: str(e.user, 300), pass: str(e.pass, 2000), note: str(e.note, 10000),
+        created: Number(e.created) || Date.now(), updated: Number(e.updated) || Date.now() };
+    })
+  };
+}
+function newId() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  return Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(16)), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+}
+
+/* ───────── Stockage : IndexedDB, repli localStorage ───────── */
+var Store = {
+  backend: 'aucun', db: null,
+  async init() {
+    try {
+      if (!window.indexedDB) throw new Error('pas d’IndexedDB');
+      this.db = await new Promise(function (res, rej) {
+        var rq = indexedDB.open(DB_NAME, 1);
+        rq.onupgradeneeded = function () { rq.result.createObjectStore(DB_STORE); };
+        rq.onsuccess = function () { res(rq.result); };
+        rq.onerror = function () { rej(rq.error); };
+        rq.onblocked = function () { rej(new Error('bloqué')); };
+      });
+      this.backend = 'IndexedDB';
+    } catch (e) {
+      this.db = null;
+      try { localStorage.getItem(LS_KEY); this.backend = 'localStorage'; } catch (e2) { this.backend = 'aucun'; }
+    }
+  },
+  async get() {
+    if (this.backend === 'IndexedDB') {
+      var db = this.db;
+      var v = await new Promise(function (res, rej) {
+        var rq = db.transaction(DB_STORE, 'readonly').objectStore(DB_STORE).get(DB_KEY);
+        rq.onsuccess = function () { res(rq.result); }; rq.onerror = function () { rej(rq.error); };
+      });
+      if (v) return v;
+    }
+    try { var s = localStorage.getItem(LS_KEY); if (s) return JSON.parse(s); } catch (e) { /* ignore */ }
+    return null;
+  },
+  async put(rec) {
+    if (this.backend === 'IndexedDB') {
+      var db = this.db;
+      await new Promise(function (res, rej) {
+        var tx = db.transaction(DB_STORE, 'readwrite'); tx.objectStore(DB_STORE).put(rec, DB_KEY);
+        tx.oncomplete = function () { res(); }; tx.onerror = function () { rej(tx.error); }; tx.onabort = function () { rej(tx.error || new Error('abandon')); };
+      });
+      try { localStorage.removeItem(LS_KEY); } catch (e) { /* ignore */ }
+    } else if (this.backend === 'localStorage') {
+      localStorage.setItem(LS_KEY, JSON.stringify(rec));
+    } else throw new Error('Aucun stockage disponible dans ce navigateur.');
+  },
+  async del() {
+    if (this.backend === 'IndexedDB') {
+      var db = this.db;
+      await new Promise(function (res, rej) {
+        var tx = db.transaction(DB_STORE, 'readwrite'); tx.objectStore(DB_STORE).delete(DB_KEY);
+        tx.oncomplete = function () { res(); }; tx.onerror = function () { rej(tx.error); };
+      });
+    }
+    try { localStorage.removeItem(LS_KEY); } catch (e) { /* ignore */ }
+  }
+};
+
+/* ───────── Force : estimation d'entropie maison ───────── */
+var WORDS = new Set(('password motdepasse passe secret admin administrateur welcome bienvenue login master dragon monkey shadow sunshine princess letmein iloveyou jetaime ' +
+  'football baseball rugby superman batman hello bonjour salut merci love amour soleil lune etoile maison chat chien cheval fleur jardin cuisine voiture velo moto train avion ' +
+  'plage mer montagne foret rouge bleu vert noir blanc jaune orange violet rose gris paris lyon marseille toulouse bordeaux nantes lille landes france espagne ' +
+  'musique guitare piano jeu jeux xbox android windows apple mac azerty qwerty clavier ordinateur travail famille bebe papa maman fils fille ami copain copine chocolat ' +
+  'hiver ete printemps automne lundi mardi mercredi jeudi vendredi samedi dimanche janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre ' +
+  'summer winter spring autumn banana cherry horse tiger lion eagle phoenix wizard hunter killer pirate ninja cortana coffre pass user test azur nuit jour tempete ' +
+  'liverpool chelsea arsenal pokemon naruto minecraft fortnite soccer hockey tennis cheese pepper cookie coffee freedom whatever trustno1 nothing michael jordan').split(' '));
+var KEYROWS = ['azertyuiop', 'qsdfghjklm', 'wxcvbn', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm', '1234567890'];
+var LEET = { '@': 'a', '4': 'a', '3': 'e', '1': 'l', '!': 'i', '0': 'o', '$': 's', '5': 's', '7': 't', '+': 't' };
+function plain(s) { return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+function poolSize(pw) {
+  var p = 0;
+  if (/[a-zà-öø-ÿ]/.test(pw)) p += 26;
+  if (/[A-ZÀ-ÖØ-Þ]/.test(pw)) p += 26;
+  if (/\d/.test(pw)) p += 10;
+  if (/[^A-Za-z0-9À-ÖØ-öø-ÿ]/.test(pw)) p += 33;
+  return Math.max(p, 10);
+}
+function estimateEntropy(pw) {
+  var a = Array.from(pw), n = a.length;
+  if (!n) return 0;
+  var per = Math.log2(poolSize(pw)), dp = [0], i, j;
+  var whole = plain(a.map(function (c) { return LEET[c] || c; }).join(''));
+  for (i = 1; i <= n; i++) {
+    dp[i] = dp[i - 1] + per;
+    for (j = Math.max(0, i - 24); j <= i - 3; j++) {
+      var seg = a.slice(j, i).join(''), len = i - j, cost = Infinity, k;
+      var low = plain(seg);
+      if (a.slice(j, i).every(function (c) { return c === a[j]; })) cost = Math.min(cost, per + Math.log2(len));
+      var step = a[j + 1].codePointAt(0) - a[j].codePointAt(0), seq = Math.abs(step) === 1;
+      for (k = j + 1; seq && k < i; k++) if (a[k].codePointAt(0) - a[k - 1].codePointAt(0) !== step) seq = false;
+      if (seq) cost = Math.min(cost, per + 1 + Math.log2(len));
+      var rev = low.split('').reverse().join('');
+      for (k = 0; k < KEYROWS.length; k++) if (KEYROWS[k].indexOf(low) >= 0 || KEYROWS[k].indexOf(rev) >= 0) cost = Math.min(cost, 7 + Math.log2(len));
+      if (len === 4 && /^(19|20)\d\d$/.test(seg)) cost = Math.min(cost, 7);
+      var leet = 0, un = a.slice(j, i).map(function (c) { if (LEET[c]) { leet++; return LEET[c]; } return c; }).join('');
+      if (WORDS.has(plain(un))) {
+        var caps = seg === seg.toLowerCase() ? 0 : (seg === seg.toUpperCase() || seg.slice(1) === seg.slice(1).toLowerCase()) ? 1 : len;
+        cost = Math.min(cost, 13 + caps + leet);
+      }
+      if (cost < Infinity) dp[i] = Math.min(dp[i], dp[j] + cost);
+    }
+  }
+  var bits = dp[n];
+  if (WORDS.has(whole)) bits = Math.min(bits, 6);
+  return Math.round(bits * 10) / 10;
+}
+function strengthLevel(bits) { return bits < 28 ? 0 : bits < 36 ? 1 : bits < 60 ? 2 : bits < 80 ? 3 : 4; }
+var LEVEL_LABELS = ['Très faible', 'Faible', 'Moyen', 'Fort', 'Très fort'];
+function showMeter(meterId, labId, pw) {
+  var m = $(meterId), l = $(labId);
+  if (!pw) { m.dataset.l = '0'; m.firstElementChild.style.width = '0%'; l.textContent = ''; return 0; }
+  var bits = estimateEntropy(pw), lv = strengthLevel(bits);
+  m.dataset.l = String(lv); m.firstElementChild.style.width = Math.min(100, Math.max(4, bits)) + '%';
+  l.textContent = 'Force : ' + LEVEL_LABELS[lv] + ' (≈ ' + Math.round(bits) + ' bits)';
+  return bits;
+}
+
+/* ───────── Générateur (sans biais modulo) ───────── */
+var CLASSES = { lower: 'abcdefghijklmnopqrstuvwxyz', upper: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', digit: '0123456789', sym: '!@#$%^&*()-_=+[]{};:,.?/~' };
+function randInt(n) { // uniforme sur [0, n) par rejet
+  if (!(n > 0 && n <= 4294967296)) throw new Error('borne invalide');
+  var lim = Math.floor(4294967296 / n) * n, b = new Uint32Array(1);
+  do { crypto.getRandomValues(b); } while (b[0] >= lim);
+  return b[0] % n;
+}
+function generatePassword(len, opts) {
+  var pools = [];
+  Object.keys(CLASSES).forEach(function (k) {
+    if (!opts[k]) return;
+    var chars = CLASSES[k].split('');
+    if (opts.noAmbiguous) chars = chars.filter(function (c) { return 'Il1O0'.indexOf(c) < 0; });
+    pools.push(chars);
+  });
+  if (!pools.length) throw new Error('Choisis au moins une classe de caractères.');
+  if (len < pools.length) throw new Error('Longueur trop courte.');
+  var all = [].concat.apply([], pools), out = [], i;
+  pools.forEach(function (p) { out.push(p[randInt(p.length)]); });   // au moins un caractère par classe choisie
+  while (out.length < len) out.push(all[randInt(all.length)]);
+  for (i = out.length - 1; i > 0; i--) { var j = randInt(i + 1), t = out[i]; out[i] = out[j]; out[j] = t; } // Fisher-Yates
+  return out.join('');
+}
+
+/* ───────── État ───────── */
+var S = { key: null, payload: null, record: null, locked: true, lastActive: Date.now(), hiddenAt: null, hiddenTimer: null, revealTimers: {}, fails: 0, persisted: null };
+var queue = Promise.resolve();
+function serialize(fn) { var p = queue.then(fn); queue = p.catch(function () {}); return p; }
+
+function setView(v) {
+  document.body.dataset.view = v;
+  ['boot', 'setup', 'lock', 'vault'].forEach(function (n) { $('#v-' + n).hidden = n !== v; });
+  $('#subtitle').textContent = v === 'vault' ? '' : 'Coffre-fort hors ligne';
+}
+var toastTimer = null;
+function toast(msg) {
+  var t = $('#toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; t.textContent = ''; }, 3500);
+}
+
+/* ───────── Presse-papiers ───────── */
+var Clip = {
+  value: null, timer: null, pending: false,
+  async write(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* repli */ }
+    try {
+      var ta = h('textarea', { 'aria-hidden': 'true', readonly: true }); ta.value = text;
+      document.body.append(ta); ta.select(); var ok = document.execCommand('copy'); ta.value = ''; ta.remove(); return ok;
+    } catch (e2) { return false; }
+  },
+  async copy(text, what) {
+    var ok = await this.write(text);
+    if (!ok) { toast('Copie impossible sur ce navigateur.'); return; }
+    this.value = text; this.pending = false;
+    clearTimeout(this.timer); this.timer = setTimeout(function () { Clip.wipe(); }, CLIP_MS);
+    toast(what + ' copié · effacé du presse-papiers dans 30 s (au mieux)');
+  },
+  // Efface seulement si le contenu est toujours celui que nous avons copié. Si le presse-papiers n'est pas lisible, on l'efface quand même.
+  async wipe() {
+    var v = this.value; if (v == null) return;
+    clearTimeout(this.timer);
+    var cur = null;
+    try { cur = await navigator.clipboard.readText(); } catch (e) { cur = null; }
+    if (cur !== null && cur !== v) { this.value = null; this.pending = false; return; }
+    try { await navigator.clipboard.writeText(''); this.value = null; this.pending = false; }
+    catch (e) { this.pending = true; }   // réessayé au retour au premier plan
+  },
+  retry() { if (this.pending) this.wipe(); }
+};
+
+/* ───────── Verrouillage ───────── */
+function touch() { S.lastActive = Date.now(); }
+function wipeUI() {
+  $('#list').replaceChildren(); $('#q').value = ''; $('#count').textContent = ''; $('#backup-banner').hidden = true;
+  document.querySelectorAll('dialog[open]').forEach(function (d) { d.close(); });
+  document.querySelectorAll('input[type=password],input[type=text],input[type=search],textarea').forEach(function (i) { i.value = ''; });
+  ['#e-pass', '#p-old', '#p-new', '#p-new2', '#i-pw', '#s-pw', '#s-pw2', '#l-pw'].forEach(function (id) { $(id).type = 'password'; });
+  $('#gen-out').textContent = ''; $('#g-use').hidden = true; genUse = null; pendingImport = null;
+  ['#e-meter', '#g-meter', '#p-meter', '#s-meter'].forEach(function (m) { $(m).dataset.l = '0'; $(m).firstElementChild.style.width = '0%'; });
+  ['#e-mlab', '#g-mlab', '#p-mlab', '#s-mlab', '#e-err', '#p-err', '#i-err', '#x-err', '#g-err'].forEach(function (m) { $(m).textContent = ''; });
+  Object.keys(S.revealTimers).forEach(function (k) { clearTimeout(S.revealTimers[k]); }); S.revealTimers = {};
+  $('#toast').hidden = true; $('#toast').textContent = '';
+}
+function lock(reason) {
+  if (S.locked && !S.payload) return;
+  S.key = null; S.payload = null; S.locked = true;
+  Clip.wipe();
+  wipeUI();
+  if (S.record) { setView('lock'); $('#l-err').textContent = reason ? reason : ''; setTimeout(function () { var i = $('#l-pw'); if (!$('#v-lock').hidden) i.focus(); }, 0); }
+}
+setInterval(function () {
+  if (!S.locked && Date.now() - S.lastActive >= IDLE_MS) lock('Verrouillé après 5 minutes d’inactivité.');
+}, 1000);
+['pointerdown', 'keydown', 'touchstart', 'input', 'wheel'].forEach(function (ev) { document.addEventListener(ev, touch, { capture: true, passive: true }); });
+document.addEventListener('scroll', touch, { capture: true, passive: true });
+function onHide() {
+  if (S.hiddenAt == null) S.hiddenAt = Date.now();
+  clearTimeout(S.hiddenTimer);
+  S.hiddenTimer = setTimeout(function () { if (!S.locked) lock('Verrouillé : appli quittée depuis plus d’une minute.'); }, HIDDEN_MS);
+}
+function onShow() {
+  clearTimeout(S.hiddenTimer);
+  var away = S.hiddenAt != null ? Date.now() - S.hiddenAt : 0; S.hiddenAt = null;
+  if (!S.locked && away >= HIDDEN_MS) lock('Verrouillé : appli quittée depuis plus d’une minute.');
+  else if (!S.locked && Date.now() - S.lastActive >= IDLE_MS) lock('Verrouillé après 5 minutes d’inactivité.');
+  Clip.retry();
+}
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') onHide(); else onShow(); });
+window.addEventListener('pagehide', onHide);
+window.addEventListener('pageshow', function (e) { if (e.persisted) onShow(); });
+window.addEventListener('focus', function () { Clip.retry(); });
+
+/* ───────── Dialogues ───────── */
+function openDlg(id) { var d = $(id); if (!d.open) d.showModal(); }
+function closeDlg(id) { var d = $(id); if (d.open) d.close(); }
+function ask(title, text, okLabel, danger) {
+  return new Promise(function (res) {
+    var d = $('#d-confirm'); $('#c-title').textContent = title; $('#c-text').textContent = text;
+    var yes = $('#c-yes'), no = $('#c-no'); yes.textContent = okLabel || 'Confirmer'; yes.className = 'btn' + (danger ? ' danger' : '');
+    function done(v) { yes.removeEventListener('click', y); no.removeEventListener('click', n); d.removeEventListener('close', c); if (d.open) d.close(); res(v); }
+    function y() { done(true); } function n() { done(false); } function c() { done(false); }
+    yes.addEventListener('click', y); no.addEventListener('click', n); d.addEventListener('close', c);
+    openDlg('#d-confirm'); no.focus();
+  });
+}
+function busy(btn, on, label) { btn.disabled = on; if (label != null) btn.textContent = label; }
+function togglePw(input, btn) {
+  var show = input.type === 'password'; input.type = show ? 'text' : 'password';
+  btn.textContent = show ? 'Masquer' : 'Afficher'; btn.setAttribute('aria-pressed', String(show));
+}
+
+/* ───────── Création / déverrouillage ───────── */
+function checkMaster(pw, pw2) {
+  if (pw.length < MIN_MASTER_LEN) return 'Au moins ' + MIN_MASTER_LEN + ' caractères.';
+  if (estimateEntropy(pw) < MIN_MASTER_BITS) return 'Mot de passe trop faible (≈ ' + Math.round(estimateEntropy(pw)) + ' bits, minimum ' + MIN_MASTER_BITS + '). Utilise une phrase plus longue ou moins prévisible.';
+  if (pw2 != null && pw !== pw2) return 'Les deux mots de passe ne correspondent pas.';
+  return '';
+}
+async function createVault(pw) {
+  var salt = crypto.getRandomValues(new Uint8Array(SALT_LEN));
+  var key = await deriveKey(pw, salt, ITER_DEFAULT);
+  var payload = normalizePayload({ entries: [], meta: { created: Date.now(), rev: 0, exportRev: 0 } });
+  var rec = await sealRecord(key, { version: VERSION, iterations: ITER_DEFAULT, salt: b64e(salt) }, payload);
+  await Store.put(rec);
+  S.key = key; S.payload = payload; S.record = rec;
+}
+async function unlockWith(pw) {
+  var rec = S.record, key = await deriveKey(pw, b64d(rec.salt), rec.iterations), payload;
+  try { payload = await openRecord(rec, key); } catch (e) { var er = new Error('Mot de passe incorrect, ou coffre altéré.'); er.wrong = true; throw er; }
+  S.key = key; S.payload = payload;
+}
+function enterVault() {
+  S.locked = false; touch(); setView('vault'); renderList();
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().then(function (p) { S.persisted = p; }, function () {});
+}
+
+$('#f-setup').addEventListener('submit', async function (ev) {
+  ev.preventDefault();
+  var pw = $('#s-pw').value, pw2 = $('#s-pw2').value, err = $('#s-err'), go = $('#s-go');
+  var msg = checkMaster(pw, pw2); if (!msg && !$('#s-ack').checked) msg = 'Coche la case pour confirmer que tu as compris.';
+  if (msg) { err.textContent = msg; return; }
+  err.textContent = ''; busy(go, true, 'Dérivation de la clé…');
+  try { await createVault(pw); $('#s-pw').value = ''; $('#s-pw2').value = ''; $('#s-ack').checked = false; enterVault(); toast('Coffre créé. Pense à exporter une sauvegarde chiffrée.'); }
+  catch (e) { err.textContent = 'Échec de création : ' + e.message; }
+  busy(go, false, 'Créer le coffre'); pw = pw2 = null;
+});
+$('#s-pw').addEventListener('input', function () { showMeter('#s-meter', '#s-mlab', $('#s-pw').value); });
+
+var lockoutTimer = null;
+function startLockout(sec) {
+  var go = $('#l-go'), t = sec; clearInterval(lockoutTimer); go.disabled = true;
+  function tick() { if (t <= 0) { clearInterval(lockoutTimer); go.disabled = false; go.textContent = 'Déverrouiller'; return; } go.textContent = 'Patiente ' + t + ' s'; t--; }
+  tick(); lockoutTimer = setInterval(tick, 1000);
+}
+$('#f-unlock').addEventListener('submit', async function (ev) {
+  ev.preventDefault();
+  var inp = $('#l-pw'), pw = inp.value, err = $('#l-err'), go = $('#l-go');
+  if (!pw) { err.textContent = 'Saisis ton mot de passe maître.'; return; }
+  err.textContent = ''; busy(go, true, 'Dérivation de la clé…');
+  try { await unlockWith(pw); S.fails = 0; inp.value = ''; busy(go, false, 'Déverrouiller'); enterVault(); }
+  catch (e) {
+    inp.value = ''; busy(go, false, 'Déverrouiller');
+    if (e.wrong) { S.fails++; err.textContent = e.message; if (S.fails >= 3) startLockout(Math.min(30, Math.pow(2, S.fails - 3))); }
+    else err.textContent = 'Erreur : ' + e.message;
+  }
+  pw = null;
+});
+$('#l-forgot').addEventListener('click', function () { $('#x-word').value = ''; $('#x-err').textContent = ''; openDlg('#d-erase'); });
+$('#x-cancel').addEventListener('click', function () { closeDlg('#d-erase'); });
+$('#f-erase').addEventListener('submit', async function (ev) {
+  ev.preventDefault();
+  if ($('#x-word').value.trim() !== 'EFFACER') { $('#x-err').textContent = 'Tape exactement EFFACER pour confirmer.'; return; }
+  try { await Store.del(); S.record = null; S.key = null; S.payload = null; S.locked = true; closeDlg('#d-erase'); wipeUI(); setView('setup'); $('#s-pw').focus(); toast('Coffre effacé.'); }
+  catch (e) { $('#x-err').textContent = 'Échec : ' + e.message; }
+});
+
+/* ───────── Écritures du coffre ───────── */
+function commit(mutator, opts) {
+  return serialize(async function () {
+    if (!S.payload || !S.key) throw new Error('Coffre verrouillé.');
+    var next = JSON.parse(JSON.stringify(S.payload)); mutator(next);
+    if (!(opts && opts.noBump)) next.meta.rev++;
+    var rec = await sealRecord(S.key, S.record, next);
+    await Store.put(rec);
+    S.payload = next; S.record = rec;
+  });
+}
+
+/* ───────── Liste ───────── */
+function renderList() {
+  if (!S.payload) return;
+  var q = plain($('#q').value.trim()), list = $('#list');
+  var all = S.payload.entries.slice().sort(function (a, b) { return a.site.localeCompare(b.site, 'fr', { sensitivity: 'base' }); });
+  var shown = all.filter(function (e) { return !q || plain(e.site + '\n' + e.user + '\n' + e.note).indexOf(q) >= 0; });
+  list.replaceChildren();
+  shown.forEach(function (e) { list.append(entryCard(e)); });
+  if (!shown.length) list.append(h('div', { class: 'panel' }, h('p', { text: all.length ? 'Aucun résultat.' : 'Le coffre est vide. Touche « Ajouter une entrée » pour commencer.' })));
+  $('#count').textContent = all.length + (all.length > 1 ? ' entrées' : ' entrée') + (q ? ' · ' + shown.length + ' affichée' + (shown.length > 1 ? 's' : '') : '');
+  var dirty = S.payload.meta.rev - S.payload.meta.exportRev, b = $('#backup-banner');
+  if (dirty > 0) { b.hidden = false; b.textContent = '💾 ' + dirty + ' modification' + (dirty > 1 ? 's' : '') + ' pas encore exportée' + (dirty > 1 ? 's' : '') + '. Le navigateur peut effacer ce stockage : exporte le coffre chiffré (☰ Menu).'; }
+  else b.hidden = true;
+}
+$('#q').addEventListener('input', renderList);
+var MASK = '••••••••••';
+function entryCard(e) {
+  var pv = h('span', { class: 'v', text: MASK, 'data-id': e.id, 'data-role': 'pass' });
+  var showBtn = h('button', { type: 'button', class: 'btn alt sm', 'aria-pressed': 'false', 'aria-label': 'Afficher le mot de passe de ' + e.site, text: 'Afficher' });
+  function mask() { pv.textContent = MASK; showBtn.textContent = 'Afficher'; showBtn.setAttribute('aria-pressed', 'false'); clearTimeout(S.revealTimers[e.id]); }
+  showBtn.addEventListener('click', function () {
+    if (showBtn.getAttribute('aria-pressed') === 'true') { mask(); return; }
+    pv.textContent = e.pass; showBtn.textContent = 'Masquer'; showBtn.setAttribute('aria-pressed', 'true');
+    clearTimeout(S.revealTimers[e.id]); S.revealTimers[e.id] = setTimeout(mask, REVEAL_MS);
+  });
+  return h('article', { class: 'card entry', 'data-id': e.id },
+    h('h3', { text: e.site || '(sans nom)' }),
+    h('div', { class: 'line' }, h('span', { class: 'k', text: 'Identifiant' }), h('span', { class: 'v', text: e.user || '—' }),
+      e.user ? h('button', { type: 'button', class: 'btn alt sm', 'data-act': 'copy-user', 'aria-label': 'Copier l’identifiant de ' + e.site, text: 'Copier', onclick: function () { Clip.copy(e.user, 'Identifiant'); } }) : null),
+    h('div', { class: 'line' }, h('span', { class: 'k', text: 'Mot de passe' }), pv, showBtn,
+      h('button', { type: 'button', class: 'btn alt sm', 'data-act': 'copy-pass', 'aria-label': 'Copier le mot de passe de ' + e.site, text: 'Copier', onclick: function () { Clip.copy(e.pass, 'Mot de passe'); } })),
+    e.note ? h('div', { class: 'note', text: e.note }) : null,
+    h('div', { class: 'row tight' },
+      h('button', { type: 'button', class: 'btn alt sm', 'data-act': 'edit', 'aria-label': 'Modifier ' + e.site, text: 'Modifier', onclick: function () { openEntry(e); } }),
+      h('button', { type: 'button', class: 'btn danger sm', 'data-act': 'delete', 'aria-label': 'Supprimer ' + e.site, text: 'Supprimer', onclick: function () { delEntry(e); } })));
+}
+
+/* ───────── Entrées ───────── */
+var editingId = null;
+function openEntry(e) {
+  editingId = e ? e.id : null;
+  $('#e-title').textContent = e ? 'Modifier l’entrée' : 'Nouvelle entrée';
+  $('#e-site').value = e ? e.site : ''; $('#e-user').value = e ? e.user : ''; $('#e-pass').value = e ? e.pass : ''; $('#e-note').value = e ? e.note : '';
+  $('#e-pass').type = 'password'; $('#e-show').textContent = 'Afficher'; $('#e-show').setAttribute('aria-pressed', 'false'); $('#e-err').textContent = '';
+  showMeter('#e-meter', '#e-mlab', $('#e-pass').value);
+  openDlg('#d-entry'); $('#e-site').focus();
+}
+$('#b-add').addEventListener('click', function () { openEntry(null); });
+$('#e-show').addEventListener('click', function () { togglePw($('#e-pass'), $('#e-show')); });
+$('#e-pass').addEventListener('input', function () { showMeter('#e-meter', '#e-mlab', $('#e-pass').value); });
+$('#e-cancel').addEventListener('click', function () { closeDlg('#d-entry'); $('#e-pass').value = ''; });
+$('#d-entry').addEventListener('close', function () { $('#e-pass').value = ''; $('#e-site').value = ''; $('#e-user').value = ''; $('#e-note').value = ''; });
+$('#f-entry').addEventListener('submit', async function (ev) {
+  ev.preventDefault();
+  var site = $('#e-site').value.trim(), user = $('#e-user').value, pass = $('#e-pass').value, note = $('#e-note').value, err = $('#e-err'), btn = $('#e-save');
+  if (!site) { err.textContent = 'Le nom du site est obligatoire.'; return; }
+  if (!pass) { err.textContent = 'Le mot de passe est obligatoire.'; return; }
+  err.textContent = ''; busy(btn, true);
+  var id = editingId, now = Date.now();
+  try {
+    await commit(function (p) {
+      if (id) { var t = p.entries.find(function (x) { return x.id === id; }); if (!t) throw new Error('Entrée introuvable.'); t.site = site; t.user = user; t.pass = pass; t.note = note; t.updated = now; }
+      else p.entries.push({ id: newId(), site: site, user: user, pass: pass, note: note, created: now, updated: now });
+    });
+    closeDlg('#d-entry'); renderList(); toast('Entrée enregistrée (chiffrée).');
+  } catch (e) { err.textContent = 'Échec de la sauvegarde : ' + e.message; }
+  busy(btn, false);
+});
+async function delEntry(e) {
+  var yes = await ask('Supprimer cette entrée ?', '« ' + (e.site || 'sans nom') + ' » sera définitivement supprimée du coffre. Cette action est irréversible (sauf si tu as un export).', 'Supprimer', true);
+  if (!yes) return;
+  try { await commit(function (p) { p.entries = p.entries.filter(function (x) { return x.id !== e.id; }); }); renderList(); toast('Entrée supprimée.'); }
+  catch (er) { toast('Échec : ' + er.message); }
+}
+
+/* ───────── Générateur : interface ───────── */
+var genUse = null;
+function genRun() {
+  var opts = { lower: $('#g-lower').checked, upper: $('#g-upper').checked, digit: $('#g-digit').checked, sym: $('#g-sym').checked, noAmbiguous: $('#g-amb').checked };
+  var len = parseInt($('#g-len').value, 10); $('#g-lenv').textContent = String(len);
+  try { var pw = generatePassword(len, opts); $('#gen-out').textContent = pw; $('#g-err').textContent = ''; showMeter('#g-meter', '#g-mlab', pw); }
+  catch (e) { $('#gen-out').textContent = ''; $('#g-err').textContent = e.message; showMeter('#g-meter', '#g-mlab', ''); }
+}
+function openGen(onUse) {
+  genUse = onUse || null; $('#g-use').hidden = !onUse; genRun(); openDlg('#d-gen');
+}
+['#g-len', '#g-lower', '#g-upper', '#g-digit', '#g-sym', '#g-amb'].forEach(function (s) { $(s).addEventListener('input', genRun); });
+$('#g-regen').addEventListener('click', genRun);
+$('#g-copy').addEventListener('click', function () { var v = $('#gen-out').textContent; if (v) Clip.copy(v, 'Mot de passe généré'); });
+$('#g-close').addEventListener('click', function () { closeDlg('#d-gen'); });
+$('#d-gen').addEventListener('close', function () { $('#gen-out').textContent = ''; genUse = null; });
+$('#g-use').addEventListener('click', function () { var v = $('#gen-out').textContent; if (v && genUse) { genUse(v); } closeDlg('#d-gen'); });
+$('#e-gen').addEventListener('click', function () {
+  openGen(function (v) { $('#e-pass').value = v; $('#e-pass').type = 'text'; $('#e-show').textContent = 'Masquer'; $('#e-show').setAttribute('aria-pressed', 'true'); showMeter('#e-meter', '#e-mlab', v); });
+});
+
+/* ───────── Menu ───────── */
+$('#b-menu').addEventListener('click', function () { openDlg('#d-menu'); });
+$('#b-lock').addEventListener('click', function () { lock('Coffre verrouillé.'); });
+$('#m-close').addEventListener('click', function () { closeDlg('#d-menu'); });
+$('#m-lock').addEventListener('click', function () { lock('Coffre verrouillé.'); });
+$('#m-gen').addEventListener('click', function () { closeDlg('#d-menu'); openGen(null); });
+$('#m-export').addEventListener('click', function () { closeDlg('#d-menu'); doExport(); });
+$('#m-import').addEventListener('click', function () { closeDlg('#d-menu'); pickFile(); });
+$('#m-chpw').addEventListener('click', function () { closeDlg('#d-menu'); ['#p-old', '#p-new', '#p-new2'].forEach(function (i) { $(i).value = ''; }); $('#p-err').textContent = ''; showMeter('#p-meter', '#p-mlab', ''); openDlg('#d-chpw'); $('#p-old').focus(); });
+$('#m-about').addEventListener('click', function () {
+  closeDlg('#d-menu');
+  var it = S.record ? S.record.iterations : '—';
+  $('#a-status').textContent = 'Stockage : ' + Store.backend + (S.persisted === true ? ' (persistant)' : S.persisted === false ? ' (non garanti persistant)' : '') +
+    ' · PBKDF2 : ' + it + ' itérations · ' + (location.protocol === 'file:' ? 'ouvert en fichier local (installation PWA impossible)' : 'origine ' + location.origin);
+  openDlg('#d-about');
+});
+$('#a-close').addEventListener('click', function () { closeDlg('#d-about'); });
+
+/* ───────── Mot de passe maître : changement ───────── */
+$('#p-new').addEventListener('input', function () { showMeter('#p-meter', '#p-mlab', $('#p-new').value); });
+$('#p-cancel').addEventListener('click', function () { closeDlg('#d-chpw'); });
+$('#f-chpw').addEventListener('submit', function (ev) {
+  ev.preventDefault();
+  var old = $('#p-old').value, nw = $('#p-new').value, nw2 = $('#p-new2').value, err = $('#p-err'), btn = $('#p-go');
+  if (!old) { err.textContent = 'Saisis le mot de passe actuel.'; return; }
+  var msg = checkMaster(nw, nw2); if (!msg && nw === old) msg = 'Le nouveau mot de passe doit être différent.';
+  if (msg) { err.textContent = msg; return; }
+  err.textContent = ''; busy(btn, true, 'Rechiffrement…');
+  serialize(async function () {
+    var cur = await Store.get(); cur = validateRecord(cur);
+    var okKey = await deriveKey(old, b64d(cur.salt), cur.iterations), payload;
+    try { payload = await openRecord(cur, okKey); } catch (e) { var er = new Error('Mot de passe actuel incorrect.'); er.wrong = true; throw er; }
+    var salt = crypto.getRandomValues(new Uint8Array(SALT_LEN));
+    var key = await deriveKey(nw, salt, ITER_DEFAULT);
+    var live = JSON.parse(JSON.stringify(S.payload || payload)); live.meta.rev++;
+    var rec = await sealRecord(key, { version: VERSION, iterations: ITER_DEFAULT, salt: b64e(salt) }, live);
+    await Store.put(rec);
+    S.key = key; S.record = rec; S.payload = live;
+  }).then(function () {
+    ['#p-old', '#p-new', '#p-new2'].forEach(function (i) { $(i).value = ''; });
+    closeDlg('#d-chpw'); renderList(); toast('Mot de passe maître changé. Exporte une nouvelle sauvegarde.');
+  }, function (e) { err.textContent = e.wrong ? e.message : 'Échec : ' + e.message; }).then(function () { busy(btn, false, 'Changer'); });
+});
+
+/* ───────── Export / import (toujours chiffrés) ───────── */
+async function doExport() {
+  try {
+    var rec = await Store.get(); if (!rec) { toast('Aucun coffre à exporter.'); return; }
+    rec = validateRecord(rec);
+    var blob = new Blob([JSON.stringify(rec, null, 2)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob), d = new Date();
+    var name = 'cortana-pass-coffre-' + d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2) + '.json';
+    var a = h('a', { href: url, download: name }); document.body.append(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+    toast('Export chiffré téléchargé : ' + name);
+    if (S.payload) commit(function (p) { p.meta.exportRev = p.meta.rev; }, { noBump: true }).then(renderList, function () {});
+  } catch (e) { toast('Export impossible : ' + e.message); }
+}
+var pendingImport = null;
+function pickFile() { var f = $('#file-in'); f.value = ''; f.click(); }
+$('#l-export').addEventListener('click', doExport);
+$('#l-import').addEventListener('click', pickFile);
+$('#s-import').addEventListener('click', pickFile);
+$('#file-in').addEventListener('change', async function () {
+  var f = this.files && this.files[0]; if (!f) return;
+  try {
+    if (f.size > MAX_FILE) throw new Error('Fichier trop volumineux.');
+    var rec = validateRecord(JSON.parse(await f.text()));
+    pendingImport = rec; $('#i-pw').value = ''; $('#i-err').textContent = '';
+    $('#i-info').textContent = 'Fichier « ' + f.name.slice(0, 80) + ' » : format valide (' + rec.iterations + ' itérations PBKDF2). Saisis son mot de passe maître pour vérifier qu’il se déchiffre ; rien n’est remplacé avant ta confirmation.';
+    $('#i-go').textContent = 'Vérifier'; openDlg('#d-impw'); $('#i-pw').focus();
+  } catch (e) { toast('Import refusé : ' + (e instanceof SyntaxError ? 'ce n’est pas un fichier JSON valide.' : e.message)); }
+  this.value = '';
+});
+$('#i-cancel').addEventListener('click', function () { pendingImport = null; closeDlg('#d-impw'); });
+$('#f-impw').addEventListener('submit', async function (ev) {
+  ev.preventDefault();
+  var rec = pendingImport, pw = $('#i-pw').value, err = $('#i-err'), btn = $('#i-go');
+  if (!rec) return; if (!pw) { err.textContent = 'Saisis le mot de passe du fichier.'; return; }
+  err.textContent = ''; busy(btn, true, 'Vérification…');
+  var key, payload;
+  try {
+    key = await deriveKey(pw, b64d(rec.salt), rec.iterations);
+    try { payload = await openRecord(rec, key); } catch (e) { throw new Error('Mot de passe incorrect, ou fichier altéré : rien n’a été modifié.'); }
+  } catch (e) { err.textContent = e.message; busy(btn, false, 'Vérifier'); return; }
+  $('#i-pw').value = ''; closeDlg('#d-impw'); busy(btn, false, 'Vérifier');
+  var current = S.payload ? S.payload.entries.length + ' entrée(s)' : S.record ? 'le coffre actuel (verrouillé)' : 'aucun coffre';
+  var yes = await ask('Remplacer le coffre ?', 'Le fichier contient ' + payload.entries.length + ' entrée(s). Il va REMPLACER ' + current + ' et le mot de passe maître deviendra celui du fichier. Cette action est irréversible.', 'Remplacer', true);
+  if (!yes) { pendingImport = null; return; }
+  try {
+    await serialize(async function () { await Store.put(rec); });
+    S.record = rec; S.key = key; S.payload = payload; pendingImport = null; wipeUIKeep();
+    enterVault(); toast('Coffre importé : ' + payload.entries.length + ' entrée(s).');
+  } catch (e) { toast('Import impossible : ' + e.message); }
+});
+function wipeUIKeep() { $('#q').value = ''; $('#l-err').textContent = ''; }
+
+/* ───────── Démarrage ───────── */
+async function init() {
+  try {
+    await Store.init();
+    if (Store.backend === 'aucun') { $('#boot-msg').textContent = 'Aucun stockage disponible dans ce navigateur (mode privé ?). Cortana Pass ne peut pas fonctionner.'; return; }
+    var rec = await Store.get();
+    if (!rec) { setView('setup'); $('#s-pw').focus(); }
+    else {
+      try { S.record = validateRecord(rec); setView('lock'); $('#l-pw').focus(); }
+      catch (e) { S.record = null; $('#boot-msg').textContent = 'Le coffre enregistré est illisible (' + e.message + '). Il n’a pas été modifié. Tu peux importer un export chiffré.'; setView('lock'); $('#l-err').textContent = 'Coffre illisible : ' + e.message; $('#l-go').disabled = true; }
+    }
+  } catch (e) { $('#boot-msg').textContent = 'Erreur au démarrage : ' + e.message; }
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    try {
+      // Seule politique Trusted Types autorisée : elle ne laisse passer que l'URL fixe 'sw.js'.
+      var swUrl = 'sw.js';
+      if (window.trustedTypes && trustedTypes.createPolicy) {
+        swUrl = trustedTypes.createPolicy('cortana-pass-sw', { createScriptURL: function (u) { if (u !== 'sw.js') throw new Error('URL refusée'); return u; } }).createScriptURL('sw.js');
+      }
+      navigator.serviceWorker.register(swUrl).catch(function () {});
+    } catch (e) { /* le fichier seul fonctionne quand même, sans service worker */ }
+  }
+}
+init();
+})();
+</script>
+</body>
+</html>

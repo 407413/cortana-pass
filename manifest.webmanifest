@@ -1,0 +1,20 @@
+{
+  "name": "Cortana Pass",
+  "short_name": "Cortana Pass",
+  "description": "Gestionnaire de mots de passe chiffré, hors ligne.",
+  "lang": "fr",
+  "dir": "ltr",
+  "id": "./cortana-pass.html",
+  "start_url": "./cortana-pass.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "categories": ["utilities", "security"],
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
