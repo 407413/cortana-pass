@@ -5,7 +5,7 @@
  * - Stratégie : cache d'abord, rafraîchi en arrière-plan (stale-while-revalidate).
  * - Pour forcer une mise à jour de tous les fichiers : changer CACHE ci-dessous. */
 'use strict';
-const CACHE = 'cortana-pass-v1';
+const CACHE = 'cortana-pass-v2';
 const ASSETS = ['./', './cortana-pass.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', (event) => {

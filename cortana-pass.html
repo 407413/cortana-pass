@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- CSP : voir README (section « Choix de sécurité »). Les empreintes sha256 du script et du style inline sont recalculées par tools/seal.py : ne pas les éditer à la main. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kao0fn+MHpU3kOBI0nM9jOMgdks5GjD/DYnvNwowkDo='; style-src 'sha256-2Ie398UtodVurSHK8claDsGuijjh37QdOiZasoAEMZA='; img-src 'self' data:; connect-src 'none'; manifest-src 'self'; worker-src 'self'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types cortana-pass-sw">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-nm7oFk6fw9Ilmgj6ypWPuG9Yq93I2zak0nY7cG3oWJk='; style-src 'sha256-2PnhY6XgrGu51jeeDxpHcFCR7F8Dp0Co/LmGqzWsaKc='; img-src 'self' data:; connect-src 'none'; manifest-src 'self'; worker-src 'self'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types cortana-pass-sw">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#000000">
@@ -39,7 +39,7 @@ input[type=text],input[type=password],input[type=search],textarea{width:100%;bac
 textarea{resize:vertical;min-height:80px}
 input:focus,textarea:focus{outline:none;border-color:var(--c);box-shadow:0 0 8px rgba(230,255,0,.3)}
 button{font:inherit;cursor:pointer}
-button:focus-visible,summary:focus-visible,input[type=checkbox]:focus-visible,input[type=range]:focus-visible{outline:2px solid var(--c2);outline-offset:2px}
+button:focus-visible,summary:focus-visible,input[type=checkbox]:focus-visible,input[type=radio]:focus-visible,input[type=range]:focus-visible{outline:2px solid var(--c2);outline-offset:2px}
 .btn{display:block;width:100%;padding:13px 14px;min-height:46px;border:0;border-radius:12px;font-size:16px;font-weight:700;color:#000;background:linear-gradient(90deg,var(--c),var(--c2));box-shadow:0 0 22px rgba(230,255,0,.35)}
 .btn:disabled{opacity:.45;box-shadow:none;cursor:not-allowed}
 .btn.alt{background:#000;color:var(--c);border:1px solid var(--c);box-shadow:none}
@@ -82,6 +82,9 @@ details{margin:10px 0}summary{cursor:pointer;color:var(--c);padding:6px 0}
 .tiny li{margin:4px 0}
 .big{font-size:14px}
 #l-go{margin-top:12px}
+fieldset.choice{border:1px solid #3a3a00;border-radius:12px;margin:12px 0;padding:4px 12px}
+fieldset.choice legend{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--c);padding:0 6px}
+.stats{margin:8px 0;padding-left:20px}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom));max-width:min(92vw,520px);background:#000;border:1px solid var(--c);color:var(--c2);
   padding:10px 16px;border-radius:12px;font-size:14px;z-index:50;box-shadow:0 0 18px rgba(230,255,0,.35);pointer-events:none}
 noscript{display:block;margin:16px 0;padding:14px;border:1px solid var(--c);background:var(--card);color:var(--c);border-radius:12px}
@@ -143,11 +146,12 @@ footer{text-align:center;color:var(--m);font-size:12px;margin-top:26px}
   <div id="list"></div>
   <button class="btn fab" id="b-add" type="button">＋ Ajouter une entrée</button>
 </section>
-<footer>Tout reste dans ton navigateur · aucun réseau · v1</footer>
+<footer>Tout reste dans ton navigateur · aucun réseau · v2</footer>
 </main>
 
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <input type="file" id="file-in" accept=".json,application/json" hidden>
+<input type="file" id="csv-in" accept=".csv,text/csv,text/comma-separated-values" hidden>
 
 <dialog id="d-entry" aria-labelledby="e-title"><form id="f-entry" class="in" method="post" autocomplete="off" novalidate>
   <h2 id="e-title">Entrée</h2>
@@ -194,6 +198,7 @@ footer{text-align:center;color:var(--m);font-size:12px;margin-top:26px}
   <button type="button" class="btn alt" id="m-gen">Générateur de mots de passe</button>
   <button type="button" class="btn alt" id="m-export">Exporter le coffre chiffré (.json)</button>
   <button type="button" class="btn alt" id="m-import">Importer un coffre chiffré</button>
+  <button type="button" class="btn alt" id="m-csv" disabled>Importer depuis Google (CSV)</button>
   <button type="button" class="btn alt" id="m-chpw">Changer le mot de passe maître</button>
   <button type="button" class="btn alt" id="m-about">À propos et limites</button>
   <button type="button" class="btn" id="m-lock">Verrouiller</button>
@@ -232,6 +237,30 @@ footer{text-align:center;color:var(--m);font-size:12px;margin-top:26px}
   <div class="row"><button type="button" class="btn alt" id="x-cancel">Garder le coffre</button><button type="submit" class="btn danger" id="x-go">Effacer définitivement</button></div>
 </form></dialog>
 
+<dialog id="d-csv" aria-labelledby="v-title"><div class="in">
+  <h2 id="v-title">Importer depuis Google (CSV)</h2>
+  <div id="v-preview" hidden>
+    <p class="tiny big" id="v-info"></p>
+    <ul class="tiny big stats" id="v-stats"></ul>
+    <p class="tiny">Aucun mot de passe n’est affiché ici. Doublon = même site (adresse normalisée) et même identifiant.</p>
+    <fieldset class="choice" id="v-mode"><legend>Doublons</legend>
+      <label class="chk"><input type="radio" name="v-mode" id="v-skip" value="skip" checked><span>Ignorer les doublons : les entrées déjà présentes restent telles quelles.</span></label>
+      <label class="chk"><input type="radio" name="v-mode" id="v-merge" value="merge"><span>Fusionner : les doublons mettent à jour l’entrée existante (mot de passe, adresse, note ajoutée).</span></label>
+    </fieldset>
+    <div class="err" id="v-err" role="alert"></div>
+    <div class="row"><button type="button" class="btn alt" id="v-cancel">Annuler</button><button type="button" class="btn" id="v-go">Importer</button></div>
+  </div>
+  <div id="v-fail" hidden>
+    <div class="warn"><strong>Import impossible.</strong> <span id="v-fail-msg"></span> Rien n’a été importé.</div>
+    <div class="row"><button type="button" class="btn" id="v-fail-ok">Fermer</button></div>
+  </div>
+  <div id="v-done" hidden>
+    <div class="warn" role="alert"><strong id="v-done-msg">Supprime maintenant le fichier CSV, il contient tes mots de passe en clair</strong><br>Ouvre l’appli Fichiers, dossier Téléchargements, supprime le fichier puis vide la corbeille.</div>
+    <p class="tiny big" id="v-done-info"></p>
+    <div class="row"><button type="button" class="btn" id="v-done-ok">J’ai compris</button></div>
+  </div>
+</div></dialog>
+
 <dialog id="d-about" aria-labelledby="a-title"><div class="in">
   <h2 id="a-title">À propos et limites</h2>
   <p class="tiny" id="a-status"></p>
@@ -241,6 +270,7 @@ footer{text-align:center;color:var(--m);font-size:12px;margin-top:26px}
     <li>Presse-papiers vidé après 30 s (au mieux : Android peut le refuser, et le clavier peut garder un historique).</li>
     <li>Le navigateur peut effacer ce stockage (nettoyage, espace disque). <strong>Exporte régulièrement</strong> le coffre chiffré et garde-le ailleurs.</li>
     <li>Si le téléphone ou le navigateur est compromis (malware, accessibilité malveillante, extension), le coffre ne peut pas te protéger.</li>
+    <li>Import CSV (Google, Chrome, Firefox) : le fichier est lu sur cet appareil seulement, jamais envoyé ni conservé. Supprime-le juste après l’import : il contient tes mots de passe en clair.</li>
     <li>Pas d’audit de sécurité externe. Aucune récupération possible si tu oublies le mot de passe maître.</li>
   </ul>
   <div class="row"><button type="button" class="btn" id="a-close">Fermer</button></div>
@@ -340,7 +370,7 @@ function normalizePayload(p) {
     v: 1,
     meta: { created: Number(meta.created) || Date.now(), rev: Number(meta.rev) || 0, exportRev: Number(meta.exportRev) || 0 },
     entries: p.entries.filter(function (e) { return e && typeof e === 'object'; }).map(function (e) {
-      return { id: str(e.id, 64) || newId(), site: str(e.site, 300), user: str(e.user, 300), pass: str(e.pass, 2000), note: str(e.note, 10000),
+      return { id: str(e.id, 64) || newId(), site: str(e.site, 300), url: str(e.url, 2000), user: str(e.user, 300), pass: str(e.pass, 2000), note: str(e.note, 10000),
         created: Number(e.created) || Date.now(), updated: Number(e.updated) || Date.now() };
     })
   };
@@ -497,6 +527,7 @@ function serialize(fn) { var p = queue.then(fn); queue = p.catch(function () {})
 function setView(v) {
   document.body.dataset.view = v;
   ['boot', 'setup', 'lock', 'vault'].forEach(function (n) { $('#v-' + n).hidden = n !== v; });
+  $('#m-csv').disabled = v !== 'vault';
   $('#subtitle').textContent = v === 'vault' ? '' : 'Coffre-fort hors ligne';
 }
 var toastTimer = null;
@@ -543,6 +574,7 @@ function wipeUI() {
   document.querySelectorAll('input[type=password],input[type=text],input[type=search],textarea').forEach(function (i) { i.value = ''; });
   ['#e-pass', '#p-old', '#p-new', '#p-new2', '#i-pw', '#s-pw', '#s-pw2', '#l-pw'].forEach(function (id) { $(id).type = 'password'; });
   $('#gen-out').textContent = ''; $('#g-use').hidden = true; genUse = null; pendingImport = null;
+  csvReset();
   ['#e-meter', '#g-meter', '#p-meter', '#s-meter'].forEach(function (m) { $(m).dataset.l = '0'; $(m).firstElementChild.style.width = '0%'; });
   ['#e-mlab', '#g-mlab', '#p-mlab', '#s-mlab', '#e-err', '#p-err', '#i-err', '#x-err', '#g-err'].forEach(function (m) { $(m).textContent = ''; });
   Object.keys(S.revealTimers).forEach(function (k) { clearTimeout(S.revealTimers[k]); }); S.revealTimers = {};
@@ -551,6 +583,7 @@ function wipeUI() {
 function lock(reason) {
   if (S.locked && !S.payload) return;
   S.key = null; S.payload = null; S.locked = true;
+  $('#m-csv').disabled = true;
   Clip.wipe();
   wipeUI();
   if (S.record) { setView('lock'); $('#l-err').textContent = reason ? reason : ''; setTimeout(function () { var i = $('#l-pw'); if (!$('#v-lock').hidden) i.focus(); }, 0); }
@@ -667,9 +700,11 @@ function commit(mutator, opts) {
     if (!S.payload || !S.key) throw new Error('Coffre verrouillé.');
     var next = JSON.parse(JSON.stringify(S.payload)); mutator(next);
     if (!(opts && opts.noBump)) next.meta.rev++;
-    var rec = await sealRecord(S.key, S.record, next);
+    var key = S.key, rec = await sealRecord(key, S.record, next);
     await Store.put(rec);
-    S.payload = next; S.record = rec;
+    S.record = rec;
+    if (S.key !== key) return;   // verrouillé pendant l'écriture : on ne recharge pas les données en mémoire
+    S.payload = next;
   });
 }
 
@@ -678,10 +713,10 @@ function renderList() {
   if (!S.payload) return;
   var q = plain($('#q').value.trim()), list = $('#list');
   var all = S.payload.entries.slice().sort(function (a, b) { return a.site.localeCompare(b.site, 'fr', { sensitivity: 'base' }); });
-  var shown = all.filter(function (e) { return !q || plain(e.site + '\n' + e.user + '\n' + e.note).indexOf(q) >= 0; });
+  var shown = all.filter(function (e) { return !q || plain(e.site + '\n' + (e.url || '') + '\n' + e.user + '\n' + e.note).indexOf(q) >= 0; });
   list.replaceChildren();
   shown.forEach(function (e) { list.append(entryCard(e)); });
-  if (!shown.length) list.append(h('div', { class: 'panel' }, h('p', { text: all.length ? 'Aucun résultat.' : 'Le coffre est vide. Touche « Ajouter une entrée » pour commencer.' })));
+  if (!shown.length) list.append(h('div', { class: 'panel' }, h('p', { text: all.length ? 'Aucun résultat.' : 'Le coffre est vide. Touche « Ajouter une entrée » pour commencer, ou importe tes mots de passe Google (☰ Menu, puis « Importer depuis Google (CSV) »).' })));
   $('#count').textContent = all.length + (all.length > 1 ? ' entrées' : ' entrée') + (q ? ' · ' + shown.length + ' affichée' + (shown.length > 1 ? 's' : '') : '');
   var dirty = S.payload.meta.rev - S.payload.meta.exportRev, b = $('#backup-banner');
   if (dirty > 0) { b.hidden = false; b.textContent = '💾 ' + dirty + ' modification' + (dirty > 1 ? 's' : '') + ' pas encore exportée' + (dirty > 1 ? 's' : '') + '. Le navigateur peut effacer ce stockage : exporte le coffre chiffré (☰ Menu).'; }
@@ -735,7 +770,7 @@ $('#f-entry').addEventListener('submit', async function (ev) {
   try {
     await commit(function (p) {
       if (id) { var t = p.entries.find(function (x) { return x.id === id; }); if (!t) throw new Error('Entrée introuvable.'); t.site = site; t.user = user; t.pass = pass; t.note = note; t.updated = now; }
-      else p.entries.push({ id: newId(), site: site, user: user, pass: pass, note: note, created: now, updated: now });
+      else p.entries.push({ id: newId(), site: site, url: '', user: user, pass: pass, note: note, created: now, updated: now });
     });
     closeDlg('#d-entry'); renderList(); toast('Entrée enregistrée (chiffrée).');
   } catch (e) { err.textContent = 'Échec de la sauvegarde : ' + e.message; }
@@ -777,6 +812,7 @@ $('#m-lock').addEventListener('click', function () { lock('Coffre verrouillé.')
 $('#m-gen').addEventListener('click', function () { closeDlg('#d-menu'); openGen(null); });
 $('#m-export').addEventListener('click', function () { closeDlg('#d-menu'); doExport(); });
 $('#m-import').addEventListener('click', function () { closeDlg('#d-menu'); pickFile(); });
+$('#m-csv').addEventListener('click', function () { closeDlg('#d-menu'); pickCsv(); });
 $('#m-chpw').addEventListener('click', function () { closeDlg('#d-menu'); ['#p-old', '#p-new', '#p-new2'].forEach(function (i) { $(i).value = ''; }); $('#p-err').textContent = ''; showMeter('#p-meter', '#p-mlab', ''); openDlg('#d-chpw'); $('#p-old').focus(); });
 $('#m-about').addEventListener('click', function () {
   closeDlg('#d-menu');
@@ -865,6 +901,177 @@ $('#f-impw').addEventListener('submit', async function (ev) {
   } catch (e) { toast('Import impossible : ' + e.message); }
 });
 function wipeUIKeep() { $('#q').value = ''; $('#l-err').textContent = ''; }
+
+/* ───────── Import CSV en clair (Google Password Manager, Chrome, Firefox) ─────────
+ * Le fichier est lu par FileReader, sur l'appareil : aucune requête réseau (connect-src 'none').
+ * Rien n'est écrit en clair : les entrées passent par commit(), qui rechiffre le coffre. */
+var CSV_MAX_BYTES = 5 * 1024 * 1024, CSV_MAX_ROWS = 10000;
+var CSV_LIMITS = { site: 300, url: 2000, user: 300, pass: 2000, note: 10000 };
+function csvError(msg) { var e = new Error(msg); e.csv = true; return e; }
+// RFC 4180 : champs entre guillemets, "" pour un guillemet, virgules et retours à la ligne dans un champ,
+// BOM UTF-8, fins de ligne CRLF, LF (ou CR seul). Un guillemet au milieu d'un champ non entouré est gardé tel quel.
+function parseCSV(text) {
+  if (typeof text !== 'string') throw csvError('Contenu illisible.');
+  var i = 0, n = text.length, rows = [], row = [], field = '', inQ = false, afterQ = false, started = false, c, j;
+  if (text.charCodeAt(0) === 0xFEFF) i = 1;
+  while (i < n) {
+    c = text.charCodeAt(i);
+    if (inQ) {
+      j = text.indexOf('"', i);
+      if (j < 0) throw csvError('CSV mal formé : un guillemet n’est jamais fermé (enregistrement ' + (rows.length + 1) + ').');
+      field += text.slice(i, j);
+      if (text.charCodeAt(j + 1) === 34) { field += '"'; i = j + 2; } else { inQ = false; afterQ = true; i = j + 1; }
+      continue;
+    }
+    if (c === 44) { row.push(field); field = ''; afterQ = false; started = false; i++; continue; }            // ,
+    if (c === 13 || c === 10) {                                                                                  // CR / LF
+      row.push(field); rows.push(row); row = []; field = ''; afterQ = false; started = false;
+      i += (c === 13 && text.charCodeAt(i + 1) === 10) ? 2 : 1;
+      if (rows.length > CSV_MAX_ROWS + 1) throw csvError('Trop de lignes (maximum ' + CSV_MAX_ROWS + ' entrées par fichier).');
+      continue;
+    }
+    if (afterQ) throw csvError('CSV mal formé : caractère inattendu après un guillemet fermant (enregistrement ' + (rows.length + 1) + ').');
+    if (c === 34 && !started) { inQ = true; started = true; i++; continue; }                                    // "
+    field += text[i]; started = true; i++;
+  }
+  if (started || afterQ || row.length) { row.push(field); rows.push(row); }
+  if (rows.length > CSV_MAX_ROWS + 1) throw csvError('Trop de lignes (maximum ' + CSV_MAX_ROWS + ' entrées par fichier).');
+  return rows.filter(function (r) { return !(r.length === 1 && r[0] === ''); });   // lignes vides
+}
+// Hôte normalisé d'une adresse : minuscules, sans « www. », sans schéma ni chemin (port gardé si demandé).
+function csvHost(url, withPort) {
+  var u = String(url == null ? '' : url).trim(), m;
+  if (!u) return '';
+  try { m = new URL(/^[a-z][a-z0-9+.-]*:/i.test(u) ? u : 'https://' + u); } catch (e) { return u.toLowerCase(); }
+  var host = (m.hostname || '').toLowerCase().replace(/\.$/, '').replace(/^www\./, '');
+  if (!host) return u.toLowerCase().replace(/\/+$/, '');
+  return host + (withPort && m.port ? ':' + m.port : '');
+}
+function dupKey(where, user) { return csvHost(where, true) + '\u0000' + String(user == null ? '' : user).trim().toLowerCase(); }
+function mapCsv(rows) {
+  if (!rows || !rows.length) throw csvError('Le fichier est vide.');
+  var col = {};
+  rows[0].forEach(function (name, i) { var k = String(name).trim().toLowerCase(); if (k && !(k in col)) col[k] = i; });
+  var missing = ['url', 'username', 'password'].filter(function (k) { return !(k in col); });
+  if (missing.length) throw csvError('Colonnes manquantes : ' + missing.join(', ') + '. La première ligne doit contenir name, url, username, password, note (Google, Chrome) ou url, username, password (Firefox).');
+  var source = ('guid' in col || 'httprealm' in col || 'formactionorigin' in col) ? 'Firefox' : ('name' in col ? 'Google / Chrome' : 'CSV générique');
+  var noteCol = 'note' in col ? col.note : ('notes' in col ? col.notes : -1), nameCol = 'name' in col ? col.name : -1;
+  var out = { source: source, entries: [], rows: rows.length - 1, noPass: 0, tooLong: 0 };
+  for (var r = 1; r < rows.length; r++) {
+    var row = rows[r];
+    var get = function (i) { return i >= 0 && i < row.length ? row[i] : ''; };
+    var pass = get(col.password);
+    if (!pass) { out.noPass++; continue; }
+    var url = get(col.url).trim(), user = get(col.username).trim(), note = get(noteCol), site = get(nameCol).trim();
+    if (!site) site = csvHost(url, false) || url || '(sans nom)';
+    var e = { site: site, url: url, user: user, pass: pass, note: note };
+    if (Object.keys(CSV_LIMITS).some(function (k) { return e[k].length > CSV_LIMITS[k]; })) { out.tooLong++; continue; }
+    out.entries.push(e);
+  }
+  if (!out.entries.length) throw csvError(out.rows === 0 ? 'Le fichier ne contient aucune entrée (seulement l’en-tête).' : 'Aucune entrée importable : ' + out.noPass + ' ligne(s) sans mot de passe' + (out.tooLong ? ', ' + out.tooLong + ' trop longue(s)' : '') + '.');
+  return out;
+}
+// Aperçu : doublons repérés par adresse normalisée + identifiant, contre le coffre et à l'intérieur du fichier.
+function planCsv(parsed, existing) {
+  var index = {}, seen = {}, plan = { source: parsed.source, rows: parsed.rows, noPass: parsed.noPass, tooLong: parsed.tooLong, items: [], total: parsed.entries.length, fresh: 0, dupVault: 0, dupFile: 0 };
+  existing.forEach(function (e) { index[dupKey(e.url || e.site, e.user)] = true; });
+  parsed.entries.forEach(function (e) {
+    var k = dupKey(e.url || e.site, e.user), kind = k in seen ? 'file' : (k in index ? 'vault' : 'new');
+    seen[k] = true; plan.items.push({ key: k, kind: kind, e: e });
+    if (kind === 'file') plan.dupFile++; else if (kind === 'vault') plan.dupVault++; else plan.fresh++;
+  });
+  return plan;
+}
+// Applique le plan à un payload (copie de travail de commit). mode : 'skip' (premier gardé) ou 'merge' (dernier gagne).
+function applyCsv(payload, plan, mode, now) {
+  var byKey = {}, res = { added: 0, updated: 0, unchanged: 0, skipped: 0 };
+  payload.entries.forEach(function (e) { var k = dupKey(e.url || e.site, e.user); if (!(k in byKey)) byKey[k] = e; });
+  plan.items.forEach(function (it) {
+    var e = it.e, t = byKey[it.key];
+    if (!t) {
+      t = { id: newId(), site: e.site, url: e.url, user: e.user, pass: e.pass, note: e.note, created: now, updated: now };
+      payload.entries.push(t); byKey[it.key] = t; res.added++; return;
+    }
+    if (mode !== 'merge') { res.skipped++; return; }
+    var changed = false;
+    if (t.pass !== e.pass) { t.pass = e.pass; changed = true; }
+    if (e.url && t.url !== e.url) { t.url = e.url; changed = true; }
+    if (e.note && t.note.indexOf(e.note) < 0) {
+      var merged = t.note ? t.note + '\n' + e.note : e.note;
+      if (merged.length <= CSV_LIMITS.note) { t.note = merged; changed = true; }
+    }
+    if (changed) { t.updated = now; res.updated++; } else res.unchanged++;
+  });
+  return res;
+}
+// Fonctions pures exposées pour les tests (aucun état, aucun secret).
+window.CortanaPassCSV = Object.freeze({ parse: parseCSV, map: mapCsv, plan: planCsv, apply: applyCsv, host: csvHost, key: dupKey, MAX_BYTES: CSV_MAX_BYTES });
+
+var pendingCsv = null;
+function csvAllowed() { return !S.locked && !!S.payload && !!S.key; }
+function csvShow(part) { ['preview', 'fail', 'done'].forEach(function (n) { $('#v-' + n).hidden = n !== part; }); openDlg('#d-csv'); }
+function csvReset() {
+  pendingCsv = null; $('#csv-in').value = '';
+  $('#v-info').textContent = ''; $('#v-stats').replaceChildren(); $('#v-err').textContent = ''; $('#v-fail-msg').textContent = ''; $('#v-done-info').textContent = '';
+  $('#v-skip').checked = true; $('#v-merge').checked = false;
+  ['preview', 'fail', 'done'].forEach(function (n) { $('#v-' + n).hidden = true; });
+}
+function pickCsv() { if (!csvAllowed()) return; var f = $('#csv-in'); f.value = ''; f.click(); }
+function readFileText(file) {
+  return new Promise(function (res, rej) {
+    var rd = new FileReader();
+    rd.onload = function () { res(rd.result); };
+    rd.onerror = function () { rej(csvError('Lecture du fichier impossible.')); };
+    rd.readAsText(file, 'utf-8');
+  });
+}
+function plural(n, one, many) { return n + ' ' + (n > 1 ? many : one); }
+$('#csv-in').addEventListener('change', async function () {
+  var input = this, f = input.files && input.files[0], text = null;
+  try {
+    if (!f || !csvAllowed()) return;                       // verrouillé : le fichier n'est même pas lu
+    if (f.size === 0) throw csvError('Le fichier est vide.');
+    if (f.size > CSV_MAX_BYTES) throw csvError('Fichier trop lourd (' + (f.size / 1048576).toFixed(1) + ' Mo, maximum 5 Mo).');
+    var name = String(f.name || '').slice(0, 80);
+    text = await readFileText(f);
+    if (!csvAllowed()) return;                             // verrouillé pendant la lecture
+    var parsed = mapCsv(parseCSV(text)); text = null;
+    var plan = planCsv(parsed, S.payload.entries); parsed = null;
+    csvReset(); pendingCsv = plan;
+    $('#v-info').textContent = 'Fichier « ' + name + ' » · format reconnu : ' + plan.source + '.';
+    var lines = [plural(plan.total, 'entrée lue', 'entrées lues'),
+      plural(plan.fresh, 'nouvelle entrée', 'nouvelles entrées'),
+      plural(plan.dupVault, 'doublon avec le coffre', 'doublons avec le coffre'),
+      plural(plan.dupFile, 'doublon dans le fichier', 'doublons dans le fichier')];
+    if (plan.noPass) lines.push(plural(plan.noPass, 'ligne sans mot de passe ignorée', 'lignes sans mot de passe ignorées'));
+    if (plan.tooLong) lines.push(plural(plan.tooLong, 'ligne trop longue ignorée', 'lignes trop longues ignorées'));
+    lines.forEach(function (t) { $('#v-stats').append(h('li', { text: t })); });
+    $('#v-mode').disabled = !(plan.dupVault + plan.dupFile);
+    $('#v-go').textContent = 'Importer'; $('#v-go').disabled = false;
+    csvShow('preview'); $('#v-cancel').focus();
+  } catch (e) {
+    pendingCsv = null;
+    if (csvAllowed()) { csvReset(); $('#v-fail-msg').textContent = e.csv ? e.message : 'Fichier illisible (' + e.message + ').'; csvShow('fail'); $('#v-fail-ok').focus(); }
+  } finally { text = null; f = null; input.value = ''; }
+});
+$('#v-cancel').addEventListener('click', function () { closeDlg('#d-csv'); });
+$('#v-fail-ok').addEventListener('click', function () { closeDlg('#d-csv'); });
+$('#v-done-ok').addEventListener('click', function () { closeDlg('#d-csv'); });
+$('#d-csv').addEventListener('close', csvReset);
+$('#v-go').addEventListener('click', async function () {
+  var plan = pendingCsv, btn = $('#v-go'), mode = $('#v-merge').checked ? 'merge' : 'skip', res = null;
+  if (!plan || !csvAllowed()) { closeDlg('#d-csv'); return; }
+  $('#v-err').textContent = ''; busy(btn, true, 'Chiffrement…');
+  try {
+    await commit(function (p) { res = applyCsv(p, plan, mode, Date.now()); });
+  } catch (e) { busy(btn, false, 'Importer'); $('#v-err').textContent = 'Échec de l’import : ' + e.message + ' Rien n’a été modifié.'; return; }
+  pendingCsv = null; plan = null; busy(btn, false, 'Importer');
+  if (!csvAllowed()) return;                               // verrouillé pendant le chiffrement
+  renderList();
+  $('#v-done-info').textContent = plural(res.added, 'entrée ajoutée', 'entrées ajoutées') + ', ' + plural(res.updated, 'mise à jour', 'mises à jour') + ', ' +
+    plural(res.skipped + res.unchanged, 'doublon laissé tel quel', 'doublons laissés tels quels') + '. Le coffre est rechiffré et enregistré. Pense à exporter une sauvegarde chiffrée.';
+  csvShow('done'); $('#v-done-ok').focus();
+});
 
 /* ───────── Démarrage ───────── */
 async function init() {
