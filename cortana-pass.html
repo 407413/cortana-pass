@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- CSP : voir README (section « Choix de sécurité »). Les empreintes sha256 du script et du style inline sont recalculées par tools/seal.py : ne pas les éditer à la main. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-nm7oFk6fw9Ilmgj6ypWPuG9Yq93I2zak0nY7cG3oWJk='; style-src 'sha256-2PnhY6XgrGu51jeeDxpHcFCR7F8Dp0Co/LmGqzWsaKc='; img-src 'self' data:; connect-src 'none'; manifest-src 'self'; worker-src 'self'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types cortana-pass-sw">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-hGYj3iAXxZhTqBq6Y4EQdN6xnq9bOtUeJFoA61Dc+AU='; style-src 'sha256-2PnhY6XgrGu51jeeDxpHcFCR7F8Dp0Co/LmGqzWsaKc='; img-src 'self' data:; connect-src 'none'; manifest-src 'self'; worker-src 'self'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types cortana-pass-sw">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#000000">
@@ -154,7 +154,9 @@ footer{text-align:center;color:var(--m);font-size:12px;margin-top:26px}
 
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <input type="file" id="file-in" accept=".json,application/json" hidden>
-<input type="file" id="csv-in" accept=".csv,text/csv,text/comma-separated-values" hidden>
+<!-- Pas d’attribut accept : sur Android (sélecteur système), un filtre .csv peut griser le fichier CSV
+     quand le système l’annonce en application/octet-stream, text/plain ou autre. Le contenu est vérifié à la lecture. -->
+<input type="file" id="csv-in" hidden>
 
 <dialog id="d-entry" aria-labelledby="e-title"><form id="f-entry" class="in" method="post" autocomplete="off" novalidate>
   <h2 id="e-title">Entrée</h2>
@@ -290,6 +292,7 @@ var SALT_LEN = 16, IV_LEN = 12, MAX_FILE = 20 * 1024 * 1024;
 var IDLE_MS = 5 * 60 * 1000;       // inactivité → verrouillage
 var HIDDEN_MS = 60 * 1000;         // appli quittée → verrouillage
 var CLIP_MS = 30 * 1000;           // presse-papiers
+var PICK_BACK_MS = 1500;           // délai laissé au fichier choisi après le retour du sélecteur
 var REVEAL_MS = 30 * 1000;         // re-masquage d'un mot de passe affiché
 var MIN_MASTER_LEN = 12, MIN_MASTER_BITS = 40;
 var PAD_BLOCK = 1024;
@@ -577,7 +580,7 @@ function wipeUI() {
   document.querySelectorAll('input[type=password],input[type=text],input[type=search],textarea').forEach(function (i) { i.value = ''; });
   ['#e-pass', '#p-old', '#p-new', '#p-new2', '#i-pw', '#s-pw', '#s-pw2', '#l-pw'].forEach(function (id) { $(id).type = 'password'; });
   $('#gen-out').textContent = ''; $('#g-use').hidden = true; genUse = null; pendingImport = null;
-  csvReset();
+  csvReset(); pickerEnd(); pickerDeliveredHidden = false;
   ['#e-meter', '#g-meter', '#p-meter', '#s-meter'].forEach(function (m) { $(m).dataset.l = '0'; $(m).firstElementChild.style.width = '0%'; });
   ['#e-mlab', '#g-mlab', '#p-mlab', '#s-mlab', '#e-err', '#p-err', '#i-err', '#x-err', '#g-err'].forEach(function (m) { $(m).textContent = ''; });
   Object.keys(S.revealTimers).forEach(function (k) { clearTimeout(S.revealTimers[k]); }); S.revealTimers = {};
@@ -592,18 +595,45 @@ function lock(reason) {
   if (S.record) { setView('lock'); $('#l-err').textContent = reason ? reason : ''; setTimeout(function () { var i = $('#l-pw'); if (!$('#v-lock').hidden) i.focus(); }, 0); }
 }
 setInterval(function () {
-  if (!S.locked && Date.now() - S.lastActive >= IDLE_MS) lock('Verrouillé après 5 minutes d’inactivité.');
+  if (!S.locked && !pickerHeld() && Date.now() - S.lastActive >= IDLE_MS) lock('Verrouillé après 5 minutes d’inactivité.');
 }, 1000);
 ['pointerdown', 'keydown', 'touchstart', 'input', 'wheel'].forEach(function (ev) { document.addEventListener(ev, touch, { capture: true, passive: true }); });
 document.addEventListener('scroll', touch, { capture: true, passive: true });
+// Sélecteur de fichiers ouvert (import CSV ou coffre chiffré) : sur Android, l'appli passe en arrière-plan
+// pendant le choix. On suspend alors le verrouillage « 1 min en arrière-plan » (au plus PICK_MAX_MS), sinon le
+// fichier choisi revenait dans un coffre verrouillé et était ignoré sans aucun message.
+var pickerOpen = false, pickerSince = 0, pickerBackTimer = null, pickerDeliveredHidden = false, pickerAway = 0;
+var PICK_MAX_MS = 10 * 60 * 1000;
+function pickerHeld() { return pickerOpen && Date.now() - pickerSince < PICK_MAX_MS; }
+function pickerStart() { pickerOpen = true; pickerSince = Date.now(); clearTimeout(pickerBackTimer); }
+function pickerEnd() { pickerOpen = false; clearTimeout(pickerBackTimer); }
 function onHide() {
   if (S.hiddenAt == null) S.hiddenAt = Date.now();
   clearTimeout(S.hiddenTimer);
-  S.hiddenTimer = setTimeout(function () { if (!S.locked) lock('Verrouillé : appli quittée depuis plus d’une minute.'); }, HIDDEN_MS);
+  if (pickerHeld()) {
+    S.hiddenTimer = setTimeout(function () { if (!S.locked) lock('Verrouillé : appli quittée depuis plus d’une minute.'); }, PICK_MAX_MS);
+    return;
+  }
+  S.hiddenTimer = setTimeout(function () { if (!S.locked && !pickerHeld()) lock('Verrouillé : appli quittée depuis plus d’une minute.'); }, HIDDEN_MS);
 }
 function onShow() {
   clearTimeout(S.hiddenTimer);
   var away = S.hiddenAt != null ? Date.now() - S.hiddenAt : 0; S.hiddenAt = null;
+  if (pickerDeliveredHidden) { pickerDeliveredHidden = false; pickerEnd(); pickerAway = 0; touch(); Clip.retry(); return; }   // fichier déjà reçu pendant l'absence : on reste ouvert pour l'aperçu
+  if (pickerOpen) {
+    // Le fichier choisi arrive juste après le retour (événement « change ») ou l'annulation (« cancel ») :
+    // on laisse ce délai, puis on applique les règles de verrouillage normales si rien n'est venu.
+    pickerAway = away;
+    clearTimeout(pickerBackTimer);
+    pickerBackTimer = setTimeout(function () {
+      if (!pickerOpen) return;
+      pickerOpen = false; pickerAway = 0;
+      if (!S.locked && away >= HIDDEN_MS) lock('Verrouillé : appli quittée depuis plus d’une minute.');
+      else if (!S.locked && Date.now() - S.lastActive >= IDLE_MS) lock('Verrouillé après 5 minutes d’inactivité.');
+    }, PICK_BACK_MS);
+    Clip.retry();
+    return;
+  }
   if (!S.locked && away >= HIDDEN_MS) lock('Verrouillé : appli quittée depuis plus d’une minute.');
   else if (!S.locked && Date.now() - S.lastActive >= IDLE_MS) lock('Verrouillé après 5 minutes d’inactivité.');
   Clip.retry();
@@ -867,11 +897,20 @@ async function doExport() {
   } catch (e) { toast('Export impossible : ' + e.message); }
 }
 var pendingImport = null;
-function pickFile() { var f = $('#file-in'); f.value = ''; f.click(); }
+function pickFile() { var f = $('#file-in'); f.value = ''; pickerStart(); f.click(); }
+$('#file-in').addEventListener('cancel', function () { pickerCancelled(); });
+// Sélecteur annulé : si l'appli était restée absente plus d'une minute, on verrouille (sécurité inchangée).
+function pickerCancelled() {
+  var away = pickerAway; pickerAway = 0; pickerEnd();
+  if (document.visibilityState === 'hidden') return;          // sera traité au retour
+  if (!S.locked && away >= HIDDEN_MS) lock('Verrouillé : appli quittée depuis plus d’une minute.');
+}
 $('#l-export').addEventListener('click', doExport);
 $('#l-import').addEventListener('click', pickFile);
 $('#s-import').addEventListener('click', pickFile);
 $('#file-in').addEventListener('change', async function () {
+  if (pickerOpen && this.files && this.files[0] && document.visibilityState === 'hidden') pickerDeliveredHidden = true;
+  pickerEnd();
   var f = this.files && this.files[0]; if (!f) return;
   try {
     if (f.size > MAX_FILE) throw new Error('Fichier trop volumineux.');
@@ -913,7 +952,8 @@ var CSV_LIMITS = { site: 300, url: 2000, user: 300, pass: 2000, note: 10000 };
 function csvError(msg) { var e = new Error(msg); e.csv = true; return e; }
 // RFC 4180 : champs entre guillemets, "" pour un guillemet, virgules et retours à la ligne dans un champ,
 // BOM UTF-8, fins de ligne CRLF, LF (ou CR seul). Un guillemet au milieu d'un champ non entouré est gardé tel quel.
-function parseCSV(text) {
+function parseCSV(text, sepCode) {
+  if (!sepCode) sepCode = 44;
   if (typeof text !== 'string') throw csvError('Contenu illisible.');
   var i = 0, n = text.length, rows = [], row = [], field = '', inQ = false, afterQ = false, started = false, c, j;
   if (text.charCodeAt(0) === 0xFEFF) i = 1;
@@ -926,7 +966,7 @@ function parseCSV(text) {
       if (text.charCodeAt(j + 1) === 34) { field += '"'; i = j + 2; } else { inQ = false; afterQ = true; i = j + 1; }
       continue;
     }
-    if (c === 44) { row.push(field); field = ''; afterQ = false; started = false; i++; continue; }            // ,
+    if (c === sepCode) { row.push(field); field = ''; afterQ = false; started = false; i++; continue; }            // ,
     if (c === 13 || c === 10) {                                                                                  // CR / LF
       row.push(field); rows.push(row); row = []; field = ''; afterQ = false; started = false;
       i += (c === 13 && text.charCodeAt(i + 1) === 10) ? 2 : 1;
@@ -941,6 +981,25 @@ function parseCSV(text) {
   if (rows.length > CSV_MAX_ROWS + 1) throw csvError('Trop de lignes (maximum ' + CSV_MAX_ROWS + ' entrées par fichier).');
   return rows.filter(function (r) { return !(r.length === 1 && r[0] === ''); });   // lignes vides
 }
+// Si la première ligne, lue avec des virgules, ne forme qu'une seule colonne mais contient « ; » ou une tabulation
+// (fichier réenregistré par un tableur réglé en français), on relit avec ce séparateur. sepCode : 44 = virgule.
+function parseCSVAuto(text) {
+  var rows;
+  try { rows = parseCSV(text, 44); }
+  catch (e) {
+    // La lecture avec des virgules peut échouer si un champ entre guillemets contient « ; » : on tente quand même l'autre séparateur.
+    var first = String(text).split(/\r?\n|\r/, 1)[0];
+    if (e.csv && first.indexOf(';') >= 0) return parseCSV(text, 59);
+    if (e.csv && first.indexOf('\t') >= 0) return parseCSV(text, 9);
+    throw e;
+  }
+  if (rows.length && rows[0].length === 1) {
+    var head = rows[0][0];
+    if (head.indexOf(';') >= 0) return parseCSV(text, 59);
+    if (head.indexOf('\t') >= 0) return parseCSV(text, 9);
+  }
+  return rows;
+}
 // Hôte normalisé d'une adresse : minuscules, sans « www. », sans schéma ni chemin (port gardé si demandé).
 function csvHost(url, withPort) {
   var u = String(url == null ? '' : url).trim(), m;
@@ -951,10 +1010,16 @@ function csvHost(url, withPort) {
   return host + (withPort && m.port ? ':' + m.port : '');
 }
 function dupKey(where, user) { return csvHost(where, true) + '\u0000' + String(user == null ? '' : user).trim().toLowerCase(); }
+// En-têtes traduits ou variantes (Google exporte en anglais ; tolérance si le fichier a été retouché).
+var HEADER_ALIASES = { 'nom': 'name', 'titre': 'name', 'title': 'name',
+  'nom d\'utilisateur': 'username', 'nom d’utilisateur': 'username', 'identifiant': 'username', 'login': 'username', 'user name': 'username', 'user': 'username',
+  'mot de passe': 'password', 'mdp': 'password',
+  'adresse': 'url', 'adresse web': 'url', 'site': 'url', 'site web': 'url',
+  'notes': 'note', 'remarque': 'note' };
 function mapCsv(rows) {
   if (!rows || !rows.length) throw csvError('Le fichier est vide.');
   var col = {};
-  rows[0].forEach(function (name, i) { var k = String(name).trim().toLowerCase(); if (k && !(k in col)) col[k] = i; });
+  rows[0].forEach(function (name, i) { var k = String(name).trim().toLowerCase().replace(/[\s_-]+/g, ' '); if (k in HEADER_ALIASES) k = HEADER_ALIASES[k]; if (k && !(k in col)) col[k] = i; });
   var missing = ['url', 'username', 'password'].filter(function (k) { return !(k in col); });
   if (missing.length) throw csvError('Colonnes manquantes : ' + missing.join(', ') + '. La première ligne doit contenir name, url, username, password, note (Google, Chrome) ou url, username, password (Firefox).');
   var source = ('guid' in col || 'httprealm' in col || 'formactionorigin' in col) ? 'Firefox' : ('name' in col ? 'Google / Chrome' : 'CSV générique');
@@ -1008,7 +1073,7 @@ function applyCsv(payload, plan, mode, now) {
   return res;
 }
 // Fonctions pures exposées pour les tests (aucun état, aucun secret).
-window.CortanaPassCSV = Object.freeze({ parse: parseCSV, map: mapCsv, plan: planCsv, apply: applyCsv, host: csvHost, key: dupKey, MAX_BYTES: CSV_MAX_BYTES });
+window.CortanaPassCSV = Object.freeze({ parse: parseCSV, parseAuto: parseCSVAuto, map: mapCsv, plan: planCsv, apply: applyCsv, host: csvHost, key: dupKey, MAX_BYTES: CSV_MAX_BYTES });
 
 var pendingCsv = null;
 function csvAllowed() { return !S.locked && !!S.payload && !!S.key; }
@@ -1019,7 +1084,8 @@ function csvReset() {
   $('#v-skip').checked = true; $('#v-merge').checked = false;
   ['preview', 'fail', 'done'].forEach(function (n) { $('#v-' + n).hidden = true; });
 }
-function pickCsv() { if (!csvAllowed()) return; var f = $('#csv-in'); f.value = ''; f.click(); }
+function pickCsv() { if (!csvAllowed()) return; var f = $('#csv-in'); f.value = ''; pickerStart(); f.click(); }
+$('#csv-in').addEventListener('cancel', function () { pickerCancelled(); });
 function readFileText(file) {
   return new Promise(function (res, rej) {
     var rd = new FileReader();
@@ -1032,13 +1098,20 @@ function plural(n, one, many) { return n + ' ' + (n > 1 ? many : one); }
 $('#csv-in').addEventListener('change', async function () {
   var input = this, f = input.files && input.files[0], text = null;
   try {
-    if (!f || !csvAllowed()) return;                       // verrouillé : le fichier n'est même pas lu
+    if (pickerOpen && f && document.visibilityState === 'hidden') pickerDeliveredHidden = true;
+    pickerEnd(); pickerAway = 0;
+    if (!f) return;
+    if (!csvAllowed()) {                                  // verrouillé : le fichier n'est pas lu, mais on le dit
+      if (S.record) $('#l-err').textContent = 'Import non fait : le coffre s’est verrouillé pendant que tu choisissais le fichier. Déverrouille, puis relance ☰ Menu → « Importer depuis Google (CSV) ».';
+      return;
+    }
+    if (/\.zip$/i.test(f.name || '')) throw csvError('C’est un fichier .zip : décompresse-le d’abord (appli Fichiers, appui long sur le .zip → Extraire), puis choisis le fichier .csv.');
     if (f.size === 0) throw csvError('Le fichier est vide.');
     if (f.size > CSV_MAX_BYTES) throw csvError('Fichier trop lourd (' + (f.size / 1048576).toFixed(1) + ' Mo, maximum 5 Mo).');
     var name = String(f.name || '').slice(0, 80);
     text = await readFileText(f);
     if (!csvAllowed()) return;                             // verrouillé pendant la lecture
-    var parsed = mapCsv(parseCSV(text)); text = null;
+    var parsed = mapCsv(parseCSVAuto(text)); text = null;
     var plan = planCsv(parsed, S.payload.entries); parsed = null;
     csvReset(); pendingCsv = plan;
     $('#v-info').textContent = 'Fichier « ' + name + ' » · format reconnu : ' + plan.source + '.';
